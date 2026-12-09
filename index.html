@@ -323,7 +323,7 @@ async function camPhoto(){await camSend([1,7]);await sleep(350);await camSend([1
 async function camAF(){await camSend([1,0x15]);await sleep(500);await camSend([1,0x14])}
 async function camC1(){await camSend([1,0x21]);await sleep(120);await camSend([1,0x20])}
 function camZoom(dir,down){if(!CAM.connected)return;camSend(dir>0?(down?[2,0x6d,0x20]:[2,0x6c,0x00]):(down?[2,0x6b,0x20]:[2,0x6a,0x00]))}
-function camHelp(){showM(`<h2>Pair your Sony camera</h2><p class="sub" style="margin-bottom:6px">Works with Sony cameras that have Bluetooth Rmt Ctrl, such as ZV-E1, ZV-E10, a7 IV, a7S III, a7R V, a7C II, a6700, a1, a9 III, FX3 and FX30.</p>
+function camHelp(){showM(`<h2>Pair your Sony camera</h2><p class="sub" style="margin:-2px 0 6px;font-size:11px">GIMBY 2.0 · build Dec 9</p><p class="sub" style="margin-bottom:6px">Works with Sony cameras that have Bluetooth Rmt Ctrl, such as ZV-E1, ZV-E10, a7 IV, a7S III, a7R V, a7C II, a6700, a1, a9 III, FX3 and FX30.</p>
  <div class="step"><span class="n">1</span><div style="flex:1"><b>Unlink it from Creators' App</b><p class="sub">Close Sony Creators' App. In iPhone Settings, Bluetooth, tap the info button next to your camera and choose Forget This Device if it's listed.</p></div></div>
  <div class="step"><span class="n">2</span><div style="flex:1"><b>Turn on the remote</b><p class="sub">On the camera: MENU, Network, Bluetooth Settings, Bluetooth Function: On. Then MENU, Network, Bluetooth Rmt Ctrl: On.</p></div></div>
  <div class="step"><span class="n">3</span><div style="flex:1"><b>Open the pairing screen</b><p class="sub">MENU, Network, Bluetooth Settings, Pairing. It shows the camera's <b>Device Name</b>. Type it here:</p>
@@ -751,7 +751,7 @@ $('#t4').innerHTML=`<div class="card"><h3>Sony camera remote</h3><p class="sub">
 <div class="row"><button class="pri lg" id="bNet">${IC('play')}Start stream</button><button class="lg" id="bNetX">${IC('stop')}Stop</button></div>
 <div class="row"><button id="bNetHelp" class="ghost">${IC('link')}Camera and server setup</button></div></div>
 <div class="card" id="scrCard"><h3>Computer window</h3><p class="sub">On a computer, open Sony's PC remote viewer over Wi-Fi and share just that window.</p><div class="row"><button id="bScr">${IC('window')}Capture a window</button></div></div>`;
-$('#t5').innerHTML=`<div class="card"><h3>Setup</h3><p class="sub">Pair your gear and run the one-time checks.</p>
+$('#t5').innerHTML=`<div class="card"><h3>Setup</h3><p class="sub">Pair your gear and run the one-time checks. <span style="color:var(--dim)">GIMBY 2.0 · build Dec 9</span></p>
 <div class="row"><button class="pri lg" id="bGuide">${IC('link')}Connection guide</button></div>
 <div class="status" id="linkSt"><i></i><span>Gimbal not connected</span></div>
 <div class="row"><button id="bFix">${IC('spark')}Run gimbal auto test</button></div>
