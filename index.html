@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0b0d12">
-<title>GIMBY – RS3 + ZV-E1 Control</title>
+<title>GIMBY – Gimbal + Sony Camera Control</title>
 <style>
 :root{--bg:#09090b;--s1:#111113;--s2:#17171a;--s3:#1f1f23;--s4:#27272c;--line:#232328;--line2:#2e2e34;--tx:#f4f4f5;--mut:#a1a1aa;--dim:#71717a;--acc:#ff8a3d;--acc-in:#1c0d02;--acc-soft:rgba(255,138,61,.12);--ok:#3ddc97;--bad:#f2495c;--r:16px;--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -141,22 +141,36 @@ body.full #hud{top:max(12px,env(safe-area-inset-top))}
 .iosbar{display:none;margin:0 0 4px;padding:10px 12px;border-radius:12px;background:var(--acc-soft);color:var(--tx);font-size:13px;text-align:left}
 body.ios-nobt .iosbar{display:block}
 pre.cfg{background:var(--s1);border:1px solid var(--line2);border-radius:10px;padding:10px;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;color:var(--tx);margin:8px 0 0;user-select:all;-webkit-user-select:all}
+
+#ytBox{position:absolute;inset:0;display:none;background:#000}#ytBox iframe{width:100%;height:100%;border:0}
+body.yt #vid{visibility:hidden}body.yt #ytBox{display:block}body.yt #ov{pointer-events:none}
+#mon{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#monPanel{position:absolute;right:12px;top:62px;z-index:7;width:min(300px,calc(100% - 24px));border-radius:16px;padding:12px;display:none}
+#monPanel.open{display:block;animation:up .2s cubic-bezier(.2,.8,.2,1)}
+.mph{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;color:#fff}.mph .sub{margin:0;font-size:12px}
+.mpc{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mchip{min-height:40px;padding:0 10px;border-radius:10px;font-size:13px;justify-content:flex-start;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);color:#e4e4e7}
+.mchip.on{background:var(--acc-soft);border-color:var(--acc);color:#fff}
+.mchip small{margin-left:auto;color:var(--mut);font-size:11px}
+body.clean #monPanel,body.clean #monBtn{visibility:hidden}
+#topR{gap:8px}
 </style></head><body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-mark" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></symbol><symbol id="i-control" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 5.5v1.5M12 17v1.5M5.5 12H7M17 12h1.5"/></symbol><symbol id="i-track" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="10" r="2.5"/><path d="M7.8 17c.8-1.9 2.3-3 4.2-3s3.4 1.1 4.2 3"/></symbol><symbol id="i-keys" viewBox="0 0 24 24"><path d="M6 8.5 9.5 12 6 15.5 2.5 12z"/><path d="M18 8.5l3.5 3.5-3.5 3.5-3.5-3.5z"/><path d="M9.5 12h5"/></symbol><symbol id="i-camera" viewBox="0 0 24 24"><path d="M4.5 7.5h2.8l1.5-2h6.4l1.5 2h2.8A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1.5-1.5z"/><circle cx="12" cy="13" r="3.5"/></symbol><symbol id="i-setup" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2A.8.8 0 0 0 8 5.8z" fill="currentColor" stroke="none"/></symbol><symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol><symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 15.8v.2"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5V8H8"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></symbol><symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/></symbol><symbol id="i-shutter" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/></symbol><symbol id="i-focus" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2"/></symbol><symbol id="i-bt" viewBox="0 0 24 24"><path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/></symbol><symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20c1-3.8 3.7-6 7-6s6 2.2 7 6"/></symbol><symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="13" rx="2"/><path d="M8 20.5h8"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M10 7V4.5h4V7M6.5 7l1 13h9l1-13"/></symbol><symbol id="i-go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol><symbol id="i-center" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="12" r="2.5"/></symbol><symbol id="i-axes" viewBox="0 0 24 24"><path d="M12 3v9l7 4M12 12l-7 4"/><circle cx="12" cy="12" r="1.5"/></symbol><symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.5 16a8 8 0 1 1 15 0"/><path d="M12 13l3.5-4"/></symbol><symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol><symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.7 9.7 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3.2 3.9M6.6 7.6C4 9.4 2.5 12 2.5 12S6 18 12 18c1.6 0 3-.4 4.2-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-mark" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></symbol><symbol id="i-control" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 5.5v1.5M12 17v1.5M5.5 12H7M17 12h1.5"/></symbol><symbol id="i-track" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="10" r="2.5"/><path d="M7.8 17c.8-1.9 2.3-3 4.2-3s3.4 1.1 4.2 3"/></symbol><symbol id="i-keys" viewBox="0 0 24 24"><path d="M6 8.5 9.5 12 6 15.5 2.5 12z"/><path d="M18 8.5l3.5 3.5-3.5 3.5-3.5-3.5z"/><path d="M9.5 12h5"/></symbol><symbol id="i-camera" viewBox="0 0 24 24"><path d="M4.5 7.5h2.8l1.5-2h6.4l1.5 2h2.8A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1.5-1.5z"/><circle cx="12" cy="13" r="3.5"/></symbol><symbol id="i-setup" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2A.8.8 0 0 0 8 5.8z" fill="currentColor" stroke="none"/></symbol><symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol><symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 15.8v.2"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5V8H8"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></symbol><symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/></symbol><symbol id="i-shutter" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/></symbol><symbol id="i-focus" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2"/></symbol><symbol id="i-bt" viewBox="0 0 24 24"><path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/></symbol><symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20c1-3.8 3.7-6 7-6s6 2.2 7 6"/></symbol><symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="13" rx="2"/><path d="M8 20.5h8"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M10 7V4.5h4V7M6.5 7l1 13h9l1-13"/></symbol><symbol id="i-go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol><symbol id="i-center" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="12" r="2.5"/></symbol><symbol id="i-axes" viewBox="0 0 24 24"><path d="M12 3v9l7 4M12 12l-7 4"/><circle cx="12" cy="12" r="1.5"/></symbol><symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.5 16a8 8 0 1 1 15 0"/><path d="M12 13l3.5-4"/></symbol><symbol id="i-tools" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M6.5 15.5l3-3.5 2.5 2.5 2-2 3.5 3"/></symbol><symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol><symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.7 9.7 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3.2 3.9M6.6 7.6C4 9.4 2.5 12 2.5 12S6 18 12 18c1.6 0 3-.4 4.2-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol></svg>
 <div id="app">
 <header><div class="brand"><div class="mark"><svg class="i"><use href="#i-mark"/></svg></div><span>GIMBY</span></div>
 <div class="chips"><span class="chip" id="cG"><i></i><span>Gimbal</span></span><span class="chip" id="cC"><i></i><span>Camera</span></span><span class="chip" id="cV"><i></i><span>Live view</span></span><span class="chip" id="cT"><i></i><span>Tracking</span></span></div>
 <button id="bSetup" class="pri"><svg class="i"><use href="#i-link"/></svg><span class="lbl">Connect</span></button></header>
 <main>
-<section id="stage"><div id="wrap"><video id="vid" playsinline muted autoplay></video><canvas id="ov"></canvas>
+<section id="stage"><div id="wrap"><video id="vid" playsinline muted autoplay></video><div id="ytBox"></div><canvas id="mon"></canvas><canvas id="ov"></canvas>
 <div id="rec" class="glass"><i></i>REC</div><div id="hud" class="glass">yaw 0.0° pitch 0.0°</div></div>
-<div id="topR"><button id="hideBtn" class="glass ovb" aria-label="Hide controls" title="Hide controls (H)"><svg class="i"><use href="#i-eyeoff"/></svg></button><button id="fsBtn" class="glass ovb" aria-label="Full screen" title="Full screen (F)"><svg class="i"><use href="#i-expand"/></svg></button></div>
+<div id="topR"><button id="monBtn" class="glass ovb" aria-label="Monitoring tools" title="Monitoring tools (M)"><svg class="i"><use href="#i-tools"/></svg></button><button id="hideBtn" class="glass ovb" aria-label="Hide controls" title="Hide controls (H)"><svg class="i"><use href="#i-eyeoff"/></svg></button><button id="fsBtn" class="glass ovb" aria-label="Full screen" title="Full screen (F)"><svg class="i"><use href="#i-expand"/></svg></button></div>
+<div id="monPanel" class="glass"><div class="mph"><b>Monitoring</b><span class="sub" id="monHint">Tap to turn on</span></div><div class="mpc" id="monChips"></div></div>
 <div id="ovbar" class="glass"><button data-ov="rec"><svg class="i"><use href="#i-rec"/></svg><span>Record</span></button><button data-ov="photo"><svg class="i"><use href="#i-shutter"/></svg><span>Photo</span></button><button data-ov="me"><svg class="i"><use href="#i-person"/></svg><span>Track me</span></button><button data-ov="center"><svg class="i"><use href="#i-focus"/></svg><span>Center</span></button><button data-ov="reset"><svg class="i"><use href="#i-center"/></svg><span>Reset</span></button><button data-ov="point"><svg class="i"><use href="#i-plus"/></svg><span>Set point</span></button></div>
 <div id="joy2" aria-label="Pan and tilt"><div id="knob2"></div></div>
 <button id="recBtn" class="glass" aria-label="Reset position" style="display:none"><svg class="i"><use href="#i-center"/></svg>Reset</button>
 <button id="ctrBtn" class="glass" style="display:none"><svg class="i"><use href="#i-focus"/></svg>Center</button>
 <button id="trackMe" class="glass" style="display:none"><svg class="i"><use href="#i-person"/></svg>Track me</button>
-<div id="hint"><div class="hcard"><div class="mark"><svg class="i"><use href="#i-mark"/></svg></div><h1>GIMBY</h1><div class="iosbar"><b>On iPhone, open GIMBY in Bluefy.</b> Safari can't talk to Bluetooth devices. Bluefy is a free browser that can. <button id="cpUrl" style="margin-top:8px;width:100%">Copy this page's link</button></div><p>Control your RS3 and ZV-E1 over Bluetooth. Watch and track from the ZV-E1's own picture over Wi-Fi, or use your phone's camera as the tracking eye.</p><div class="row" style="width:100%"><button class="pri lg" id="bStart">Get started</button><button class="lg" id="bDemo">Try demo</button></div></div></div>
+<div id="hint"><div class="hcard"><div class="mark"><svg class="i"><use href="#i-mark"/></svg></div><h1>GIMBY</h1><div class="iosbar"><b>On iPhone, open GIMBY in Bluefy.</b> Safari can't talk to Bluetooth devices. Bluefy is a free browser that can. <button id="cpUrl" style="margin-top:8px;width:100%">Copy this page's link</button></div><p>Control your DJI gimbal and Sony camera over Bluetooth. Watch and track from the camera's own picture over Wi-Fi, or use your phone's camera as the tracking eye.</p><div class="row" style="width:100%"><button class="pri lg" id="bStart">Get started</button><button class="lg" id="bDemo">Try demo</button></div></div></div>
 </section>
 <aside id="side">
 <nav><button data-t="t1" class="act"><svg class="i"><use href="#i-control"/></svg>Control</button><button data-t="t2"><svg class="i"><use href="#i-track"/></svg>Track</button><button data-t="t3"><svg class="i"><use href="#i-keys"/></svg>Moves</button><button data-t="t4"><svg class="i"><use href="#i-camera"/></svg>Camera</button><button data-t="t5"><svg class="i"><use href="#i-setup"/></svg>Setup</button></nav>
@@ -171,7 +185,7 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const DEF={v:4,proto:'speed',protoKey:'ref',scale:10,ctrl:0x80,cmdType:0x00,stickMode:0x80,cal:1,maxSpeed:90,
  map:[{a:'yaw',s:1},{a:'roll',s:1},{a:'pitch',s:1}],mapDone:false,
- kp:2.2,kd:.35,dead:.03,lead:120,netHost:'127.0.0.1',netPath:'zve1',netDelay:600,tx:.5,ty:.5,ai:true,tapMode:'follow',camSel:'environment',hFov:70};
+ kp:2.2,kd:.35,dead:.03,lead:120,netHost:'127.0.0.1',netPath:'zve1',netDelay:600,tx:.5,ty:.5,ai:true,tapMode:'follow',mon:{grid:false,guide:'off',hist:false,zebra:false,zlev:95,peak:false,fc:false},camSel:'environment',hFov:70};
 let cfg=Object.assign({},DEF);
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('gimby.cfg')||'{}'))}catch(e){}
 if((cfg.v||0)<4){ // match the frame that moved a real RS3: cmd type 0x00, control byte 0x80
@@ -284,35 +298,42 @@ async function recenter(){ // the RS3's own recentre command (04/4C, body FE 01)
  try{for(let i=0;i<2;i++){G.busy=true;await G.tr.write(buildFrame(0x04,0x4C,new Uint8Array([0xFE,0x01]),{type:0x40}));G.busy=false;await new Promise(r=>setTimeout(r,150))}
   G.pose={yaw:0,pitch:0,roll:0};REC.samples=[];REC.t0=0;paint();toast('Gimbal recentered')}catch(e){G.busy=false;toast('Recenter failed: '+e.message);log('recenter: '+e.message)}}
 function nudge(slot,deg=25,ms=700){const r=[0,0,0];r[slot]=deg;G.raw=r;G.rawUntil=performance.now()+ms;setTimeout(()=>{G.raw=[0,0,0];G.rawUntil=performance.now()+300},ms)}
-/* ---------- Sony ZV-E1 Bluetooth remote ---------- */
+/* ---------- Sony camera Bluetooth remote (shared by modern Alpha / ZV / FX models) ---------- */
 const CAM={dev:null,ch:null,connected:false,rec:false,busy:Promise.resolve()};
 async function connectCamera(all=false){
  if(!window.isSecureContext)throw new Error('Bluetooth needs a secure page. Open GIMBY from an https:// address.');
  if(!navigator.bluetooth)throw new Error('This browser has no Web Bluetooth. Use Chrome on Android, or Bluefy on iPhone.');
  const o={optionalServices:[SVC_S]};
- const base=[{services:[SVC_S]},{namePrefix:'ZV'},{namePrefix:'ILCE'},{namePrefix:'Sony'},{namePrefix:'DSC'}];
+ const own=(cfg.camName||'').trim();
+ const base=[{services:[SVC_S]},...['ZV','ILCE','ILME','Sony','SONY','DSC','NEX'].map(p=>({namePrefix:p})),...(own?[{name:own},{namePrefix:own}]:[])];
  let dev;if(all)o.acceptAllDevices=true;else o.filters=[...base,{manufacturerData:[{companyIdentifier:0x012D}]}];
- try{dev=await navigator.bluetooth.requestDevice(o)}catch(e){if(e.name==='TypeError'&&!all){o.filters=base;dev=await navigator.bluetooth.requestDevice(o)}else throw e}
+ // some browsers (Bluefy, older Chrome) reject the Sony maker filter: fall back to name filters, never fail the search
+ try{dev=await navigator.bluetooth.requestDevice(o)}catch(e){if(!all&&e.name!=='NotFoundError'&&e.name!=='SecurityError'&&e.name!=='NotAllowedError'){log('camera filter fallback: '+e.name+' '+e.message);o.filters=base;dev=await navigator.bluetooth.requestDevice(o)}else throw e}
  dev.addEventListener('gattserverdisconnected',()=>{CAM.connected=false;paint();setTimeout(()=>camReconnect(),1500)});
- CAM.dev=dev;await camOpen();log('Camera connected: '+dev.name)}
+ CAM.dev=dev;await camOpen();if(dev.name){cfg.camName=dev.name;saveCfg()}log('Camera connected: '+dev.name)}
 async function camOpen(){let e;for(let i=0;i<4;i++){try{
  const s=await CAM.dev.gatt.connect(),sv=await s.getPrimaryService(SVC_S);CAM.ch=await sv.getCharacteristic(CH_S1);
  try{const n=await sv.getCharacteristic(CH_S2);await n.startNotifications();n.addEventListener('characteristicvaluechanged',ev=>log('CAM '+hex(new Uint8Array(ev.target.value.buffer))))}catch(x){}
- CAM.connected=true;paint();return}catch(x){e=x;await new Promise(r=>setTimeout(r,700))}}throw e}
+ CAM.connected=true;paint();return}catch(x){e=x;if(/no services|service.*not found|NotFoundError/i.test((x.name||'')+' '+(x.message||''))){try{CAM.dev.gatt.disconnect()}catch(y){}throw new Error("That device isn't a Sony camera remote. On the camera, turn Bluetooth Rmt Ctrl On, then pair again and pick your camera.")}await new Promise(r=>setTimeout(r,700))}}throw e}
 async function camReconnect(){if(CAM.connected||!CAM.dev)return;try{await camOpen();toast('Camera reconnected')}catch(e){}}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function camSend(bytes){CAM.busy=CAM.busy.then(async()=>{if(!CAM.connected)throw new Error('Camera not connected. Tap Pair camera.');await CAM.ch.writeValueWithResponse(new Uint8Array(bytes))}).catch(e=>{toast(camErr(e));log(e.message)});return CAM.busy}
 async function camRecToggle(){await camSend([1,0x0f]);await sleep(120);await camSend([1,0x0e]);CAM.rec=!CAM.rec;paint()}
 async function camPhoto(){await camSend([1,7]);await sleep(350);await camSend([1,9]);await sleep(120);await camSend([1,8]);await sleep(80);await camSend([1,6])}
 async function camAF(){await camSend([1,0x15]);await sleep(500);await camSend([1,0x14])}
-function camHelp(){showM(`<h2>Pair the ZV-E1</h2><p class="sub" style="margin-bottom:6px">The camera only shows up in the list while its pairing screen is open.</p>
- <div class="step"><span class="n">1</span><div><b>Turn on Bluetooth</b><p class="sub">MENU, Network, Bluetooth, Bluetooth Function: On.</p></div></div>
- <div class="step"><span class="n">2</span><div><b>Open the pairing screen</b><p class="sub">MENU, Network, Bluetooth, Pairing. Leave this screen open.</p></div></div>
- <div class="step"><span class="n">3</span><div><b>Pair from GIMBY</b><p class="sub">Tap Pair below, pick ZV-E1 from the list, accept the pairing request on your phone, then press OK on the camera.</p></div></div>
- <div class="step"><span class="n">4</span><div><b>Turn on the remote</b><p class="sub">MENU, Network, Bluetooth, Bluetooth Rmt Ctrl: On. After the first time, this is all you need.</p></div></div>
- <p class="sub">Not in the list? Disconnect Sony Creators' App and any other remote (the camera takes one at a time), then turn on Show all Bluetooth devices in Setup and look for ZV-E1.</p>
- <div class="row"><button class="pri lg" id="chPair">${IC('bt')}Pair ZV-E1</button></div>`);
- $('#chPair').onclick=async()=>{try{await connectCamera($('#allBt').checked);closeM();toast('Camera connected')}catch(e){if(e.name!=='NotFoundError')toast(camErr(e))}}}
+async function camC1(){await camSend([1,0x21]);await sleep(120);await camSend([1,0x20])}
+function camZoom(dir,down){if(!CAM.connected)return;camSend(dir>0?(down?[2,0x6d,0x20]:[2,0x6c,0x00]):(down?[2,0x6b,0x20]:[2,0x6a,0x00]))}
+function camHelp(){showM(`<h2>Pair your Sony camera</h2><p class="sub" style="margin-bottom:6px">Works with Sony cameras that have Bluetooth Rmt Ctrl, such as ZV-E1, ZV-E10, a7 IV, a7S III, a7R V, a7C II, a6700, a1, a9 III, FX3 and FX30.</p>
+ <div class="step"><span class="n">1</span><div style="flex:1"><b>Unlink it from Creators' App</b><p class="sub">Close Sony Creators' App. In iPhone Settings, Bluetooth, tap the info button next to your camera and choose Forget This Device if it's listed.</p></div></div>
+ <div class="step"><span class="n">2</span><div style="flex:1"><b>Turn on the remote</b><p class="sub">On the camera: MENU, Network, Bluetooth Settings, Bluetooth Function: On. Then MENU, Network, Bluetooth Rmt Ctrl: On.</p></div></div>
+ <div class="step"><span class="n">3</span><div style="flex:1"><b>Open the pairing screen</b><p class="sub">MENU, Network, Bluetooth Settings, Pairing. It shows the camera's <b>Device Name</b>. Type it here:</p>
+  <input id="chName" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Device Name, for example ILCE-7M4"></div></div>
+ <div class="step"><span class="n">4</span><div style="flex:1"><b>Pair</b><p class="sub">Tap Pair camera and pick it from the list. Accept the pairing request on the phone, then press OK on the camera. Still not listed? Tap Search all devices.</p></div></div>
+ <div class="row"><button class="pri lg" id="chPair">${IC('bt')}Pair camera</button></div>
+ <div class="row"><button id="chAll">${IC('spark')}Search all devices</button></div>`);
+ const nm=$('#chName');nm.value=cfg.camName||'';nm.onchange=()=>{cfg.camName=nm.value.trim();saveCfg()};
+ const go=async all=>{cfg.camName=nm.value.trim();saveCfg();try{await connectCamera(all);closeM();toast((CAM.dev&&CAM.dev.name||'Camera')+' connected')}catch(e){if(e.name!=='NotFoundError')toast(camErr(e));else if(!all)toast('Not found. Check the name, keep the Pairing screen open, or tap Search all devices.');log('camera: '+e.name+' '+e.message)}};
+ $('#chPair').onclick=()=>go(false);$('#chAll').onclick=()=>go(true)}
 function camErr(e){const m=e.message||'';return /security|auth|permit|bond|insufficient|not supported/i.test(m)?'Pairing not accepted. Open Pairing on the camera, try again, and press OK on the camera.':m}
 /* ---------- Live view: phone camera (no cable, no app) or desktop window capture ---------- */
 const vid=$('#vid'),ov=$('#ov'),octx=ov.getContext('2d');
@@ -324,7 +345,7 @@ let wakeLock=null; // keep the phone screen on while filming, otherwise the page
 async function keepAwake(){if(IOS&&!window.GIMBY_NATIVE&&!('wakeLock' in navigator)&&!keepAwake.tipped){keepAwake.tipped=true;setTimeout(()=>toast('Tip: set Settings, Display, Auto-Lock to Never while filming'),1500)}try{if('wakeLock' in navigator&&!wakeLock){wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null})}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&V.ok)keepAwake()});
 function stopStream(){if(V.stream)V.stream.getTracks().forEach(t=>t.stop());V.stream=null;V.src='';V.ok=false}
-function stopAll(){stopNet();stopStream()}
+function stopAll(){stopYT();stopNet();stopStream()}
 async function startCam(sel){ // sel: 'environment' | 'user' | a deviceId
  if(!window.isSecureContext)throw new Error('The camera needs a secure page. Open GIMBY from an https:// address (not a file or http link).');
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('This browser cannot open the camera. Use Chrome on Android, or Safari / Bluefy on iPhone.');
@@ -344,7 +365,7 @@ async function startCam(sel){ // sel: 'environment' | 'user' | a deviceId
  $('#hint').style.display='none';keepAwake();loadAI();fitWrap();paint();fillCams();
  log('Video: '+(t.label||'phone camera')+' '+(st.width||'?')+'x'+(st.height||'?')+'@'+Math.round(st.frameRate||0));return t.label||'Phone camera'}
 async function fillCams(){const s=$('#camSel');if(!s)return;let l=[];try{l=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.deviceId&&d.label)}catch(e){}
- s.innerHTML='<option value="environment">Back camera – same direction as the ZV-E1 lens</option><option value="user">Front camera – screen facing you</option>'+l.map(d=>`<option value="${d.deviceId}">${d.label.replace(/</g,'&lt;')}</option>`).join('');
+ s.innerHTML='<option value="environment">Back camera – same direction as the camera lens</option><option value="user">Front camera – screen facing you</option>'+l.map(d=>`<option value="${d.deviceId}">${d.label.replace(/</g,'&lt;')}</option>`).join('');
  s.value=[...s.options].some(o=>o.value===cfg.camSel)?cfg.camSel:'environment'}
 async function startScreen(){ // desktop only: capture a window showing the camera (e.g. Sony's PC remote viewer over Wi-Fi)
  if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia)throw new Error('This browser cannot capture the screen. Use desktop Chrome or Edge.');
@@ -352,7 +373,7 @@ async function startScreen(){ // desktop only: capture a window showing the came
  V.stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:60}},audio:false});
  vid.srcObject=V.stream;await vid.play();V.ok=true;V.screen=true;$('#hint').style.display='none';keepAwake();loadAI();fitWrap();
  V.stream.getVideoTracks()[0].addEventListener('ended',()=>{V.ok=false;paint();toast('Screen capture ended')});paint();log('Video: screen capture')}
-/* ---------- Network stream: ZV-E1 Wi-Fi streaming (RTMP or SRT) -> MediaMTX -> WebRTC (WHEP) ----------
+/* ---------- Network stream: Sony camera Wi-Fi streaming (RTMP or SRT) -> MediaMTX -> WebRTC (WHEP) ----------
  The camera pushes RTMP/SRT to MediaMTX (free, open source). Browsers cannot play RTMP/SRT, so GIMBY
  reads the same stream back from MediaMTX over WebRTC, which keeps the delay well under a second. */
 const NET={pc:null,want:false,timer:0,hls:null,session:'',tries:0,state:''};
@@ -361,7 +382,7 @@ function netHost(){return(cfg.netHost||'127.0.0.1').trim().replace(/^[a-z]+:\/\/
 const netWantsTls=()=>/^https:\/\//i.test((cfg.netHost||'').trim())||/\.ts\.net(:\d+)?(\/|$)/i.test(netHost());
 function netEndpoint(){const raw=(cfg.netHost||'').trim();
  if(/\/whep(\?|$)|\.m3u8(\?|$)/i.test(raw))return /^https?:/i.test(raw)?raw:(netWantsTls()?'https://':'http://')+raw;
- const h=netHost(),host=/:\d+$/.test(h)?h:h+':8889';return(netWantsTls()?'https://':'http://')+host+'/'+encodeURIComponent(cfg.netPath||'zve1')+'/whep'}
+ const h=netHost(),host=/:\d+$/.test(h)||/^https:\/\//i.test(raw)?h:h+':8889';return(netWantsTls()?'https://':'http://')+host+'/'+encodeURIComponent(cfg.netPath||'zve1')+'/whep'}
 function netCameraUrls(){const h=netHost().replace(/:\d+$/,''),p=cfg.netPath||'zve1';
  return{rtmpServer:`rtmp://${h}:1935/live`,rtmpKey:p,rtmp:`rtmp://${h}:1935/${p}`,srt:`srt://${h}:8890?streamid=publish:${p}`}}
 function netStatus(t,cls){NET.state=t;const e=$('#netSt');if(e){e.className='status'+(cls?' '+cls:'');e.querySelector('span').textContent=t}}
@@ -394,7 +415,7 @@ async function netAttempt(url){
  let res;try{res=await fetchLocal(url,{method:'POST',headers:{'Content-Type':'application/sdp'},body:pc.localDescription.sdp})}
  catch(e){pc.close();NET.pc=null;const msg=netFetchHelp(url);netStatus(msg,'bad');if(NET.tries++<2&&NET.want){retryNet(url,2500);return}NET.want=false;throw new Error(msg)}
  if(res.status===404||res.status===400&&/no one is publishing|not found/i.test(await res.clone().text())){pc.close();NET.pc=null;
-  netStatus('Server ready. Waiting for the ZV-E1 to start streaming','');retryNet(url,2000);return}
+  netStatus('Server ready. Waiting for the camera to start streaming','');retryNet(url,2000);return}
  if(!res.ok){pc.close();NET.pc=null;const t=await res.text().catch(()=>'');netStatus('Stream server error '+res.status,'bad');NET.want=false;throw new Error('Stream server answered '+res.status+(t?': '+t.slice(0,120):''))}
  const loc=res.headers.get('Location');NET.session=loc?new URL(loc,url).href:'';
  await pc.setRemoteDescription({type:'answer',sdp:await res.text()});
@@ -403,7 +424,7 @@ async function netAttempt(url){
  vid.srcObject=ms;await vid.play().catch(()=>{});
  V.stream=ms;V.ok=true;V.src='net';V.screen=false;$('#hint').style.display='none';keepAwake();loadAI();fitWrap();paint();
  const t=ms.getVideoTracks()[0];t.addEventListener('ended',()=>{if(NET.want&&pc===NET.pc){V.ok=false;paint();retryNet(url,1500)}});
- NET.tries=0;netStatus('Live from the ZV-E1 over Wi-Fi','ok');log('Video: network stream '+url)}
+ NET.tries=0;netStatus('Live from the camera over Wi-Fi','ok');log('Video: network stream '+url)}
 setInterval(()=>{ // reconnect if the Wi-Fi picture freezes (faster than waiting for WebRTC to give up)
  if(V.src!=='net'||!NET.want||!NET.pc)return;const t=vid.currentTime;if(t!==NET.lastT){NET.lastT=t;NET.stillSince=performance.now();return}
  if(performance.now()-(NET.stillSince||performance.now())>3000){NET.stillSince=performance.now();V.ok=false;paint();netStatus('Picture froze, reconnecting','bad');log('stream stalled, reconnecting');retryNet(netEndpoint(),100)}},500);
@@ -420,15 +441,18 @@ async function startHls(url){ // fallback: works everywhere, about 1-3 s more de
   NET.hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal){netStatus('HLS stream error, retrying','bad');setTimeout(()=>{if(NET.want&&NET.hls)NET.hls.startLoad()},2000)}})}
  await vid.play().catch(()=>{});V.ok=true;V.src='net';$('#hint').style.display='none';keepAwake();loadAI();fitWrap();paint();netStatus('Live (HLS)','ok')}
 function netSetup(){const u=netCameraUrls();
- showM(`<h2>Wi-Fi streaming setup</h2><p class="sub" style="margin-bottom:6px">The ZV-E1 streams to MediaMTX, a free open-source app, and GIMBY shows that stream. Do this once.</p>
+ showM(`<h2>Wi-Fi streaming setup</h2><p class="sub" style="margin-bottom:6px">Your Sony camera streams to MediaMTX, a free open-source app, and GIMBY shows that stream. Do this once.</p>
  <div class="step"><span class="n">1</span><div style="flex:1"><b>Run MediaMTX</b><p class="sub">Download it from github.com/bluenviron/mediamtx/releases and open it. No settings needed. Use a laptop or Raspberry Pi on the same Wi-Fi, or an Android phone running it in Termux (then use 127.0.0.1 below).</p></div></div>
  <div class="step"><span class="n">2</span><div style="flex:1"><b>Tell GIMBY where it runs</b><p class="sub">Type the IP address of the device running MediaMTX in Stream server, on the Camera tab.</p></div></div>
- <div class="step"><span class="n">3</span><div style="flex:1"><b>Point the ZV-E1 at it</b><p class="sub">In Sony Creators' App, add a streaming destination with one of these:</p>
+ <div class="step"><span class="n">3</span><div style="flex:1"><b>Point the camera at it</b><p class="sub">In Sony Creators' App, add a streaming destination with one of these:</p>
   <div class="lab" style="margin-top:8px">RTMP (simplest, H.264)</div><div class="row" style="margin:0"><input readonly value="${u.rtmp}" id="cuR"><button class="icon" data-cp="cuR" aria-label="Copy">${IC('link')}</button></div>
   <p class="sub" style="margin-top:4px">If the app asks for server and key separately: server <b>rtmp://${netHost().replace(/:\d+$/,'')}:1935/</b>, key <b>${cfg.netPath||'zve1'}</b>.</p>
   <div class="lab" style="margin-top:8px">SRT (lower delay; choose H.264 and no encryption)</div><div class="row" style="margin:0"><input readonly value="${u.srt}" id="cuS"><button class="icon" data-cp="cuS" aria-label="Copy">${IC('link')}</button></div></div></div>
  <div class="step"><span class="n">4</span><div style="flex:1"><b>Start streaming</b><p class="sub">On the camera: MENU, Network, Streaming, Network Streaming, Streaming On, then press the center button. Tap Start stream in GIMBY. It waits for the camera, so either order works.</p></div></div>
- <div class="step" id="iosSteps"><span class="n">i</span><div style="flex:1;min-width:0"><b>On iPhone: turn on HTTPS (once)</b><p class="sub">iPhone browsers only play the stream from an HTTPS server. The free way is Tailscale:</p>
+ <div class="step" id="iosSteps"><span class="n">i</span><div style="flex:1;min-width:0"><b>On iPhone: turn on HTTPS (once)</b><p class="sub">iPhone browsers only play the stream from an HTTPS server. Easiest: a free Cloudflare quick tunnel, no account needed. Download <b>cloudflared</b> from Cloudflare, then on the MediaMTX computer run:</p>
+  <pre class="cfg">cloudflared tunnel --url http://localhost:8889</pre>
+  <p class="sub">It prints an address like https://something.trycloudflare.com. Type that whole address in GIMBY's Stream server box (keep your phone on the same Wi-Fi). It changes each time you run the command.</p>
+  <p class="sub" style="margin-top:10px">Prefer a fixed address? Use Tailscale instead:</p>
   <p class="sub">1. Install Tailscale on the MediaMTX computer and on your iPhone, signed in to the same account.<br>2. In the Tailscale admin console, open DNS and turn on HTTPS Certificates.<br>3. On the computer, in the MediaMTX folder, run:</p>
   <pre class="cfg">tailscale cert YOUR-PC.YOUR-TAILNET.ts.net</pre>
   <p class="sub">4. In mediamtx.yml, set these three lines (use the file names that command created), then restart MediaMTX:</p>
@@ -439,6 +463,23 @@ webrtcServerCert: YOUR-PC.YOUR-TAILNET.ts.net.crt</pre>
  if(window.GIMBY_NATIVE){const e=$('#iosSteps');if(e)e.remove()}
  else if(!IOS){const e=$('#iosSteps');if(e)e.querySelector('b').textContent='Viewing on an iPhone too? Turn on HTTPS (once)'}
  $$('[data-cp]').forEach(b=>b.onclick=async()=>{const v=$('#'+b.dataset.cp).value;try{await navigator.clipboard.writeText(v);toast('Copied')}catch(e){$('#'+b.dataset.cp).select()}})}
+/* ---------- YouTube Live source: no computer needed. Camera streams to YouTube (unlisted), GIMBY shows it. ---------- */
+function ytParse(t){t=(t||'').trim();let m;
+ if(m=t.match(/(?:v=|youtu\.be\/|\/live\/|\/embed\/|\/shorts\/)([\w-]{11})/))return{id:m[1]};
+ if(m=t.match(/channel\/(UC[\w-]{22})/)||t.match(/^(UC[\w-]{22})$/))return{channel:m[1]};
+ if(/^[\w-]{11}$/.test(t))return{id:t};return null}
+function startYT(){const r=ytParse(cfg.ytUrl);if(!r)throw new Error('Paste your YouTube live link (from YouTube Studio, Share).');
+ stopAll();const q='autoplay=1&mute=1&playsinline=1&controls=1&rel=0&modestbranding=1';
+ const src=r.id?`https://www.youtube.com/embed/${r.id}?${q}`:`https://www.youtube.com/embed/live_stream?channel=${r.channel}&${q}`;
+ $('#ytBox').innerHTML=`<iframe src="${src}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+ document.body.classList.add('yt');V.ok=true;V.src='yt';V.screen=false;$('#hint').style.display='none';keepAwake();fitWrap();paint();
+ const e=$('#ytSt');if(e){e.className='status ok';e.querySelector('span').textContent='Showing your YouTube live stream'}log('Video: YouTube '+(r.id||r.channel))}
+function stopYT(){if(!document.body.classList.contains('yt'))return;$('#ytBox').innerHTML='';document.body.classList.remove('yt');if(V.src==='yt'){V.ok=false;V.src=''}paint()}
+function ytSetup(){showM(`<h2>Live preview with no computer</h2><p class="sub" style="margin-bottom:6px">Your camera streams to YouTube over Wi-Fi as an unlisted video only people with the link can see, and GIMBY shows it next to your controls. Expect a few seconds of delay. Tracking needs the computer option or the phone camera; everything else works.</p>
+ <div class="step"><span class="n">1</span><div style="flex:1"><b>Create the stream</b><p class="sub">In the YouTube app or YouTube Studio, choose Go live, then Stream. Set visibility to <b>Unlisted</b> and latency to <b>Ultra low-latency</b>. Copy the <b>Stream key</b>.</p></div></div>
+ <div class="step"><span class="n">2</span><div style="flex:1"><b>Add it to the camera</b><p class="sub">In Sony Creators' App, open Network Streaming settings and add a destination: server <b>rtmp://a.rtmp.youtube.com/live2</b> and your stream key. Join the camera to Wi-Fi with internet (home Wi-Fi or your iPhone's hotspot).</p></div></div>
+ <div class="step"><span class="n">3</span><div style="flex:1"><b>Start streaming</b><p class="sub">On the camera: MENU, Network, Streaming, Network Streaming, Streaming On, then press the center button.</p></div></div>
+ <div class="step"><span class="n">4</span><div style="flex:1"><b>Paste the link here</b><p class="sub">In YouTube Studio tap Share and copy the link, then paste it in the YouTube box on GIMBY's Camera tab and tap Show.</p></div></div>`)}
 function fitWrap(){ // size the video box to the exact picture shape so taps/boxes line up with the image
  const s=$('#stage').getBoundingClientRect(),el=$('#wrap');if(!s.width||!s.height)return;
  const ar=vid.videoWidth&&vid.videoHeight?vid.videoWidth/vid.videoHeight:16/9;let w=s.width,h=w/ar;if(h>s.height){h=s.height;w=h*ar}
@@ -546,7 +587,7 @@ function aiAssist(now){if(!cfg.ai||!TR.aiReady||!TR.isPerson||now-TR.aiAt<220)re
   let best=null,bs=0;for(const d of ds){const sc=iou(d,TR.box);if(sc>bs){bs=sc;best=d}}
   if(best&&bs>.25){const b=TR.box,a=.45;TR.box={x:b.x+(best.x-b.x)*a,y:b.y+(best.y-b.y)*a,w:b.w+(best.w-b.w)*a,h:b.h+(best.h-b.h)*a};TR.b0={w:best.w,h:best.h};if(TR.state==='lost'){TR.state='tracking';TR.lost=0}}
   else if(TR.state==='lost'){computeBins();let top=null,ts=0;for(const d of ds){const h=histOf(d);let s=0;for(let i=0;i<256;i++)s+=Math.min(h[i],TR.obj[i]);if(s>ts){ts=s;top=d}}if(top&&ts>.5){TR.box={...top};TR.lost=0;TR.state='tracking';TR.vel={x:0,y:0}}}})}
-async function trackMe(){if(!V.ok){toast('Start live view first');return}
+async function trackMe(){if(!V.ok){toast('Start live view first');return}if(V.src==='yt'){toast('Tracking needs the Wi-Fi stream or phone camera. Steer with the joystick.');return}
  if(!cfg.ai){cfg.ai=true;saveCfg();const c=$('#ai');if(c)c.checked=true}loadAI();
  if(!TR.aiReady){toast(TR.aiState==='failed'?'AI unavailable – tap yourself or draw a box':'AI loading – try again in a few seconds, or tap yourself');return}
  let ds=TR.on?[]:TR.dets;for(let i=0;i<10&&!ds.length;i++){ds=await detect();if(!ds.length)await sleep(150)}
@@ -659,7 +700,7 @@ $('#t1').innerHTML=`<div class="card"><h3>Manual control</h3><p class="sub">Drag
 <div class="row"><button class="pri lg" id="bRecenter">${IC('center')}Reset position</button></div>
 <div class="row"><button id="bHome">${IC('home')}Return to start</button><button id="bZero">${IC('pin')}Set start here</button></div>
 <p class="sub" style="margin-top:10px">Reset position recenters the gimbal straight ahead. Return to start goes back to the point you saved with Set start here.</p></div>
-<div class="sec">Good to know</div><div class="card"><p class="sub" style="margin:0">The RS3 doesn't report its position, so GIMBY estimates it from your moves. Tap Set start here after aiming. On a keyboard: arrows or WASD move, Space stops, C resets position, K sets a point, R records, F full screen, H hides controls.</p></div>`;
+<div class="sec">Good to know</div><div class="card"><p class="sub" style="margin:0">The RS3 doesn't report its position, so GIMBY estimates it from your moves. Tap Set start here after aiming. On a keyboard: arrows or WASD move, Space stops, C resets position, K sets a point, R records, F full screen, H hides controls, M monitoring tools.</p></div>`;
 $('#t2').innerHTML=`<div class="card"><h3>Subject tracking</h3><p class="sub">Tap a person or drag a box around anything in the picture. Track me picks the largest person in view. Choose below whether GIMBY follows the subject or centers it once.</p>
 <div class="row"><button class="pri lg" id="bTrackMe">${IC('person')}Track me</button></div>
 <div class="row"><button id="bCenterSub">${IC('focus')}Center subject</button><button id="bTrackX">${IC('stop')}Stop</button></div>
@@ -668,7 +709,7 @@ $('#t2').innerHTML=`<div class="card"><h3>Subject tracking</h3><p class="sub">Ta
 <div class="sec">Framing</div><div class="card" style="padding-top:2px">
 <div class="fld"><label>When I select a subject</label><select id="tapMode"><option value="follow">Follow it</option><option value="center">Center it, then stop</option></select></div>
 <div class="fld"><label>Keep subject at</label><select id="tp"><option value="0.5,0.5">Center</option><option value="0.333,0.4">Left third</option><option value="0.667,0.4">Right third</option></select></div>
-<div class="fld"><label>Tracking camera lens</label><select id="fovP"><option value="">Custom</option><option value="70">Phone back camera, 1x</option><option value="105">Phone ultra-wide, 0.5x</option><option value="78">Phone front camera</option><option value="75">Computer window, ZV-E1 at 28mm</option></select></div>
+<div class="fld"><label>Tracking camera lens</label><select id="fovP"><option value="">Custom</option><option value="70">Phone back camera, 1x</option><option value="105">Phone ultra-wide, 0.5x</option><option value="78">Phone front camera</option><option value="75">Computer window, 28mm lens</option></select></div>
 <div class="fld"><label>Field of view <b><span id="v6"></span>°</b></label><input type="range" id="hf" min="20" max="120"></div></div>
 <div class="sec">Feel</div><div class="card" style="padding-top:2px">
 <div class="fld"><label>Response <b id="v1"></b></label><input type="range" id="kp" min="5" max="60"></div>
@@ -688,15 +729,22 @@ $('#t3').innerHTML=`<div class="card"><h3>Moves</h3><p class="sub">Steer to a st
 <div class="fld"><label>Speed</label><select id="kspeed"><option value="0.5">0.5x, slower</option><option value="0.75">0.75x</option><option value="1">1x, as recorded</option><option value="1.5">1.5x</option><option value="2">2x, faster</option></select></div>
 <label class="sw" style="margin-top:8px"><span>Loop</span><input type="checkbox" id="kloop"></label>
 <div class="row"><button id="bKClr" class="ghost">${IC('trash')}Clear all points</button></div></div>`;
-$('#t4').innerHTML=`<div class="card"><h3>ZV-E1 remote</h3><p class="sub">Record, photo and focus over Bluetooth.</p>
+$('#t4').innerHTML=`<div class="card"><h3>Sony camera remote</h3><p class="sub">Record, photo and focus over Bluetooth.</p>
 <div class="row"><button class="pri lg" id="bRec">${IC('rec')}Record</button></div>
-<div class="row"><button id="bPhoto">${IC('shutter')}Photo</button><button id="bAF">${IC('focus')}AF-ON</button></div>
+<div class="row"><button id="bPhoto">${IC('shutter')}Photo</button><button id="bAF">${IC('focus')}AF-ON</button><button id="bC1">C1</button></div>
+<div class="row"><button id="bZw" aria-label="Zoom out">${IC('x')}Zoom out</button><button id="bZt" aria-label="Zoom in">${IC('plus')}Zoom in</button></div>
+<p class="sub" style="margin-top:8px">Hold to zoom. Works with power-zoom lenses or Clear Image Zoom.</p>
 <div class="row"><button id="bCamC">${IC('bt')}Pair camera</button></div></div>
-<div class="sec">Live view</div><div class="card"><h3>Phone camera</h3><p class="sub">Clip your phone to the ZV-E1 shoe mount so it moves with the camera. Use the back camera facing the same way as the lens, or the front camera with the screen facing you to watch the tracking box.</p>
+<div class="sec">Live view</div><div class="card"><h3>Phone camera</h3><p class="sub">Clip your phone to the camera's shoe mount so it moves with the camera. Use the back camera facing the same way as the lens, or the front camera with the screen facing you to watch the tracking box.</p>
 <div class="fld"><label>Camera</label><select id="camSel"></select></div>
 <div class="fld"><label>Quality</label><select id="resSel"><option value="720">720p, fastest tracking</option><option value="1080">1080p</option></select></div>
 <div class="row"><button id="bVid" class="pri lg">${IC('phone')}Start phone camera</button></div></div>
-<div class="card"><h3>ZV-E1 over Wi-Fi (RTMP / SRT)</h3><p class="sub">See exactly what the ZV-E1 sees, with no phone on the rig. The camera streams to MediaMTX on your Wi-Fi and GIMBY plays it.</p>
+<div class="card"><h3>Camera preview via YouTube (no computer)</h3><p class="sub">Simplest on iPhone. The camera streams to an unlisted YouTube live video and GIMBY shows it beside your controls. A few seconds of delay.</p>
+<div class="fld"><label>YouTube live link</label><input id="ytUrl" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://youtube.com/live/..."></div>
+<div class="status" id="ytSt"><i></i><span>Not showing</span></div>
+<div class="row"><button class="pri lg" id="bYT">${IC('play')}Show</button><button class="lg" id="bYTx">${IC('stop')}Stop</button></div>
+<div class="row"><button id="bYTHelp" class="ghost">${IC('link')}How to set it up</button></div></div>
+<div class="card"><h3>Camera over Wi-Fi (RTMP / SRT)</h3><p class="sub">See exactly what your Sony camera sees, with no phone on the rig. Works with Sony cameras that have Network Streaming (for example ZV-E1, a7 IV, a7S III, a1, FX3 on recent firmware). The camera streams to MediaMTX on your Wi-Fi and GIMBY plays it.</p>
 <div class="fld"><label>Stream server (IP of the device running MediaMTX)</label><input id="netHost" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="192.168.1.20"></div>
 <div class="fld"><label>Stream name</label><input id="netPath" autocapitalize="off" spellcheck="false" placeholder="zve1"></div>
 <div class="status" id="netSt"><i></i><span>Not started</span></div>
@@ -728,7 +776,8 @@ $('#bHome').onclick=()=>{stopTrack();goTo({yaw:0,pitch:0,roll:0})};$('#bZero').o
 $('#bTrackC').onclick=()=>selectAtPoint(.5,.5);$('#bCenterSub').onclick=$('#ctrBtn').onclick=()=>{if(TR.on)centerNow();else toast('Tap your subject on the video first')};$('#bTrackMe').onclick=$('#trackMe').onclick=trackMe;
 $('#fovP').value=[...$('#fovP').options].some(o=>o.value==String(cfg.hFov))?String(cfg.hFov):'';$('#fovP').onchange=e=>{if(!e.target.value)return;cfg.hFov=+e.target.value;saveCfg();$('#hf').value=cfg.hFov;$('#v6').textContent=cfg.hFov};
 $('#hf').addEventListener('input',()=>{$('#fovP').value=''});$('#bTrackX').onclick=stopTrack;
-$('#bRec').onclick=()=>camRecToggle();$('#bPhoto').onclick=()=>camPhoto();$('#bAF').onclick=()=>camAF();
+$('#bRec').onclick=()=>camRecToggle();$('#bPhoto').onclick=()=>camPhoto();$('#bAF').onclick=()=>camAF();$('#bC1').onclick=()=>camC1();
+[['#bZt',1],['#bZw',-1]].forEach(([id,d])=>{const b=$(id);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);camZoom(d,true)};b.onpointerup=b.onpointercancel=()=>camZoom(d,false)});
 $('#pScale').value=cfg.scale;$('#pCtrl').value=cfg.ctrl;$('#pType').value=cfg.cmdType;
 $('#pScale').onchange=e=>{cfg.scale=+e.target.value||10;saveCfg()};$('#pCtrl').onchange=e=>{cfg.ctrl=+e.target.value;saveCfg()};$('#pType').onchange=e=>{cfg.cmdType=+e.target.value;saveCfg()};
 $('#pSend').onclick=async()=>{try{const b=$('#pRaw').value.trim().split(/\s+/).map(x=>parseInt(x,16));const f=buildFrame(b[0],b[1],new Uint8Array(b.slice(2)));log('TX '+hex(f));await G.tr.write(f)}catch(e){log('raw: '+e.message)}};
@@ -738,9 +787,9 @@ bindJoy();bindJoy('#joy2','#knob2');renderKF();
 
 /* ---------- Status painting ---------- */
 function paint(){const set=(id,ok,txt)=>{const e=$(id);e.classList.toggle('ok',!!ok);e.querySelector('span').textContent=txt};
- set('#cG',G.connected,G.connected?(G.demo?'Demo gimbal':G.name):'Gimbal');set('#cC',CAM.connected,'Camera');set('#cV',V.ok,V.ok&&V.src==='net'?'ZV-E1 live':'Live view');
+ set('#cG',G.connected,G.connected?(G.demo?'Demo gimbal':G.name):'Gimbal');set('#cC',CAM.connected,CAM.connected&&CAM.dev&&CAM.dev.name?CAM.dev.name:'Camera');set('#cV',V.ok,V.ok&&(V.src==='net'||V.src==='yt')?'Camera live':'Live view');
  set('#cT',TR.on&&TR.state==='tracking',TR.on?(TR.state==='lost'?'Searching':'Tracking'):'Tracking');
- $('#rec').style.display=CAM.rec?'flex':'none';$('#trackMe').style.display=V.ok&&!TR.on?'flex':'none';$('#recBtn').style.display=V.ok&&G.connected?'flex':'none';$('#topR').style.display=V.ok?'flex':'none';$('#ctrBtn').style.display=V.ok&&TR.on&&!TR.once?'flex':'none';
+ $('#rec').style.display=CAM.rec?'flex':'none';$('#trackMe').style.display=V.ok&&!TR.on&&V.src!=='yt'?'flex':'none';$('#recBtn').style.display=V.ok&&G.connected?'flex':'none';$('#topR').style.display=V.ok?'flex':'none';$('#ctrBtn').style.display=V.ok&&TR.on&&!TR.once?'flex':'none';
  const br=$('#bRec');br.classList.toggle('on',CAM.rec);br.lastChild.textContent=CAM.rec?'Stop recording':'Record';$('#bPlay').classList.toggle('on',KF.playing);
  const ls=$('#linkSt');if(ls){const live=G.connected&&performance.now()-G.lastRx<4000;ls.className='status'+(live?' ok':G.connected?' bad':'');ls.querySelector('span').textContent=!G.connected?'Gimbal not connected':G.demo?'Demo gimbal':live?'Gimbal link live'+(G.model?' · '+G.model:''):'Gimbal connected, waiting for data'}
  if(typeof paintOv==='function')paintOv();
@@ -750,7 +799,7 @@ function paint(){const set=(id,ok,txt)=>{const e=$(id);e.classList.toggle('ok',!
 
 /* ---------- Overlay, selection, main loop ---------- */
 let drag=null,lastT=0;
-function selectAtPoint(x,y){if(!V.ok){toast('Start live view first');return}computeBins();loadAI();
+function selectAtPoint(x,y){if(!V.ok){toast('Start live view first');return}if(V.src==='yt'){toast('Tracking needs the Wi-Fi stream or phone camera. Steer with the joystick.');return}computeBins();loadAI();
  const p=personAt(x,y);if(p){selectBox({...p},true);toast(TR.once?'Centering on person':'Tracking person');return}
  const w=.12,h=w*(vid.videoWidth/vid.videoHeight||1.78)*.9;selectBox({x:x-w/2,y:y-h/2,w,h},false);toast(TR.once?'Centering on subject':'Tracking subject')}
 const norm=e=>{const r=ov.getBoundingClientRect();return{x:clamp((e.clientX-r.left)/r.width,0,1),y:clamp((e.clientY-r.top)/r.height,0,1)}};
@@ -766,7 +815,7 @@ function draw(){const dpr=devicePixelRatio||1,W=ov.clientWidth,H=ov.clientHeight
   octx.fillStyle=octx.strokeStyle;octx.beginPath();octx.arc((b.x+b.w/2)*W,(b.y+(TR.isPerson?.38:.5)*b.h)*H,3.5,0,7);octx.fill()}
  if(drag){octx.strokeStyle='#fff';octx.setLineDash([6,4]);octx.strokeRect(Math.min(drag.a.x,drag.b.x)*W,Math.min(drag.a.y,drag.b.y)*H,Math.abs(drag.b.x-drag.a.x)*W,Math.abs(drag.b.y-drag.a.y)*H);octx.setLineDash([])}}
 let hudT=0;
-function loop(now){requestAnimationFrame(loop);draw();
+function loop(now){requestAnimationFrame(loop);draw();monDraw(now);
  if(V.ok&&TR.on&&TR.box&&now-lastT>=25){lastT=now;trackStep(now)}
  else if(V.ok&&TR.aiReady&&cfg.ai&&!TR.on&&now-TR.aiAt>450){TR.aiAt=now;detect()}
  if(now-hudT>100){hudT=now;$('#hud').textContent=poseTxt()+(G.connected?'':'  ·  gimbal offline')}}
@@ -780,8 +829,8 @@ function openGuide(){
  const step=(n,t,d,id,btn)=>`<div class="step"><span class="n">${n}</span><div style="flex:1"><b>${t}</b><p class="sub">${d}</p><div class="row"><button class="pri" id="${id}">${btn}</button><span class="st" id="${id}s"></span></div></div></div>`;
  showM(`<h2>Connect GIMBY</h2><p class="sub" style="margin-bottom:12px">Close the DJI Ronin app first. The gimbal talks to one app at a time.</p>`+
  step(1,'RS3 gimbal','Power on, wake it from sleep and make sure Bluetooth is on.','gG',IC('bt')+'Pair RS3')+
- step(2,'ZV-E1 camera','First time: on the camera open MENU, Network, Bluetooth, Pairing, then tap Pair and press OK on the camera. After that, Bluetooth Rmt Ctrl On is enough.','gC',IC('bt')+'Pair ZV-E1')+
- step(3,'Live view','Watch the ZV-E1 itself over Wi-Fi (RTMP or SRT), or clip your phone to the camera and use its camera.','gV',IC('phone')+'Phone camera')+`<div class="row" style="margin:-6px 0 8px 42px"><button id="gN">${IC('camera')}ZV-E1 over Wi-Fi</button></div>`+
+ step(2,'Sony camera','Close Creators\' App first. On the camera turn Bluetooth Rmt Ctrl On, open MENU, Network, Bluetooth Settings, Pairing, then tap Pair and press OK on the camera.','gC',IC('bt')+'Pair camera')+
+ step(3,'Live view','Watch the camera itself over Wi-Fi (RTMP or SRT), or clip your phone to the camera and use its camera.','gV',IC('phone')+'Phone camera')+`<div class="row" style="margin:-6px 0 8px 42px"><button id="gN">${IC('camera')}Camera over Wi-Fi</button></div>`+
  `<div class="row"><button id="gD" class="ghost">${IC('spark')}Try demo mode instead</button></div>`);
  const run=(id,fn)=>$('#'+id).onclick=async()=>{const s=$('#'+id+'s');s.className='st';s.textContent='Connecting';try{const r=await fn();s.className='st ok';s.innerHTML=IC('check')+(r||'Connected')}catch(e){if(e.name==='NotFoundError'){s.textContent='Cancelled'}else{s.className='st bad';s.innerHTML=IC('alert')+e.message}log(e.message)}};
  run('gG',async()=>{const n=await connectGimbal($('#allBt').checked);setTimeout(cfg.protoOk?(cfg.mapDone?()=>{}:openAxis):autoTest,900);return n});
@@ -793,6 +842,9 @@ $('#netHost').value=cfg.netHost||'';$('#netPath').value=cfg.netPath||'zve1';
 $('#netHost').onchange=e=>{cfg.netHost=e.target.value.trim()||'127.0.0.1';saveCfg()};$('#netPath').onchange=e=>{cfg.netPath=e.target.value.trim().replace(/[^\w.-]/g,'')||'zve1';e.target.value=cfg.netPath;saveCfg()};
 $('#bNet').onclick=async()=>{cfg.netHost=$('#netHost').value.trim()||'127.0.0.1';cfg.netPath=$('#netPath').value.trim()||'zve1';try{await startNet()}catch(e){toast(e.message);log(e.message)}};
 $('#bNetX').onclick=()=>{stopNet();netStatus('Stopped')};$('#bNetHelp').onclick=netSetup;
+$('#ytUrl').value=cfg.ytUrl||'';$('#ytUrl').onchange=e=>{cfg.ytUrl=e.target.value.trim();saveCfg()};
+$('#bYT').onclick=()=>{cfg.ytUrl=$('#ytUrl').value.trim();saveCfg();try{startYT()}catch(e){toast(e.message)}};
+$('#bYTx').onclick=()=>{stopYT();const e=$('#ytSt');e.className='status';e.querySelector('span').textContent='Not showing'};$('#bYTHelp').onclick=ytSetup;
 $('#bVid').onclick=async()=>{try{V.res=$('#resSel').value;await startCam($('#camSel').value)}catch(e){toast(e.message);log(e.message)}};
 $('#camSel').onchange=()=>{if(V.ok&&!V.screen)$('#bVid').click()};
 $('#bScr').onclick=async()=>{try{await startScreen()}catch(e){if(e.name!=='NotAllowedError')toast(e.message);log(e.message)}};
@@ -851,6 +903,57 @@ $('#bCal').onclick=()=>{if(!G.connected){toast('Connect the gimbal first');retur
  $('#cSave').onclick=()=>{const d=+$('#cDeg').value;if(d>5&&d<400){cfg.cal=d/60;saveCfg();closeM();toast('Speed calibrated, factor '+cfg.cal.toFixed(2))}}};
 if(MOBILE||!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia))$('#scrCard').style.display='none';
 fillCams();fitWrap();
+/* ---------- Monitoring tools: grid, frame guides, histogram, zebras, focus peaking, false color ----------
+ Computed from whatever live view is on screen (Wi-Fi stream, phone camera or window capture). */
+cfg.mon=Object.assign({grid:false,guide:'off',hist:false,zebra:false,zlev:95,peak:false,fc:false},cfg.mon||{});
+const MON={sc:document.createElement('canvas'),oc:document.createElement('canvas'),last:0,frame:0,hist:new Uint32Array(64)};
+MON.sx=MON.sc.getContext('2d',{willReadFrequently:true});MON.ox=MON.oc.getContext('2d');
+const GUIDES=[['off','Off'],['2.39','2.39:1'],['1.85','1.85:1'],['16:9','16:9'],['9:16','9:16'],['4:5','4:5'],['1:1','1:1']];
+// false color bands in % of signal (ARRI-style): crushed, low, grey, 18% grey, skin, highlights, near clip, clip
+const FC=[[2.5,[128,0,160]],[10,[30,70,255]],[38,null],[42,[40,200,80]],[52,null],[56,[255,120,190]],[97,null],[99,[255,220,0]],[101,[255,20,20]]];
+function monAny(){const m=cfg.mon;return m.grid||m.guide!=='off'||m.hist||m.zebra||m.peak||m.fc}
+function renderMonChips(){const box=$('#monChips');if(!box)return;const m=cfg.mon;
+ const items=[['grid','Grid'],['guide','Guide',GUIDES.find(g=>g[0]===m.guide)[1]],['hist','Histogram'],['zebra','Zebras',m.zlev+'%'],['peak','Peaking'],['fc','False color']];
+ box.innerHTML=items.map(([k,l,v])=>`<button class="mchip ${k==='guide'?(m.guide!=='off'?'on':''):(m[k]?'on':'')}" data-mon="${k}">${l}${v?`<small>${v}</small>`:''}</button>`).join('');
+ box.querySelectorAll('[data-mon]').forEach(b=>b.onclick=e=>{e.stopPropagation();const k=b.dataset.mon;
+  if(k==='guide'){const i=GUIDES.findIndex(g=>g[0]===m.guide);m.guide=GUIDES[(i+1)%GUIDES.length][0]}
+  else if(k==='zebra'&&m.zebra&&m.zlev===95){m.zlev=100}else if(k==='zebra'&&m.zebra){m.zebra=false;m.zlev=95}
+  else{m[k]=!m[k];if(k==='fc'&&m.fc)m.peak=false;if(k==='peak'&&m.peak)m.fc=false}
+  saveCfg();renderMonChips()});
+ const h=$('#monHint');if(h)h.textContent=V.ok?'Tap to turn on':'Start live view first'}
+function guideRect(W,H){const g=cfg.mon.guide;if(g==='off')return null;const [a,b]=g.includes(':')?g.split(':').map(Number):[+g,1];const r=a/b;
+ let w=W,h=W/r;if(h>H){h=H;w=H*r}return{x:(W-w)/2,y:(H-h)/2,w,h}}
+function monDraw(now){const c=$('#mon');if(!c)return;const ctx=c.getContext('2d'),dpr=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;
+ if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
+ const m=cfg.mon;if(!V.ok||V.src==='yt'||!monAny()||!vid.videoWidth){if(MON.drawn){ctx.clearRect(0,0,c.width,c.height);MON.drawn=false}return}
+ if(now-MON.last<70)return;MON.last=now;MON.frame++;MON.drawn=true;
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+ const pix=m.zebra||m.peak||m.fc||m.hist;
+ if(pix){const sw=W>700?480:320,sh=Math.max(2,Math.round(sw*vid.videoHeight/vid.videoWidth));
+  if(MON.sc.width!==sw||MON.sc.height!==sh){MON.sc.width=MON.oc.width=sw;MON.sc.height=MON.oc.height=sh}
+  MON.sx.drawImage(vid,0,0,sw,sh);let src;try{src=MON.sx.getImageData(0,0,sw,sh).data}catch(e){return}
+  const n=sw*sh,Y=new Uint8Array(n),out=MON.ox.createImageData(sw,sh),o=out.data,hist=MON.hist;hist.fill(0);
+  for(let i=0,j=0;i<n;i++,j+=4){const y=(0.2126*src[j]+0.7152*src[j+1]+0.0722*src[j+2])|0;Y[i]=y;hist[y>>2]++}
+  if(m.fc){for(let i=0,j=0;i<n;i++,j+=4){const pc=Y[i]/2.55;let col=null;for(const [lim,cc] of FC){if(pc<lim){col=cc;break}}
+    if(col){o[j]=col[0];o[j+1]=col[1];o[j+2]=col[2]}else{const g=Y[i]*.85|0;o[j]=o[j+1]=o[j+2]=g}o[j+3]=255}}
+  if(m.peak){let th=0;{let sum=0,cnt=0;for(let y=1;y<sh-1;y+=2)for(let x=1;x<sw-1;x+=2){const i=y*sw+x;const gx=Y[i+1]-Y[i-1],gy=Y[i+sw]-Y[i-sw];sum+=Math.abs(gx)+Math.abs(gy);cnt++}th=Math.max(28,(sum/cnt)*3.2)}
+    for(let y=1;y<sh-1;y++)for(let x=1;x<sw-1;x++){const i=y*sw+x;const gx=-Y[i-sw-1]-2*Y[i-1]-Y[i+sw-1]+Y[i-sw+1]+2*Y[i+1]+Y[i+sw+1],gy=-Y[i-sw-1]-2*Y[i-sw]-Y[i-sw+1]+Y[i+sw-1]+2*Y[i+sw]+Y[i+sw+1];
+     if(Math.abs(gx)+Math.abs(gy)>th*4){const j=i*4;o[j]=255;o[j+1]=40;o[j+2]=60;o[j+3]=255}}}
+  if(m.zebra){const lim=m.zlev*2.55-1;for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){const i=y*sw+x;if(Y[i]>=lim&&((x+y+MON.frame)>>1)%3===0){const j=i*4;o[j]=o[j+1]=o[j+2]=255;o[j+3]=230}}}
+  if(m.fc||m.peak||m.zebra){MON.ox.putImageData(out,0,0);ctx.imageSmoothingEnabled=!m.zebra;ctx.drawImage(MON.oc,0,0,W,H)}
+  if(m.hist){const bw=150,bh=64,bx=12,by=TR.on||!V.ok?12:62;ctx.fillStyle='rgba(12,12,14,.62)';ctx.beginPath();ctx.roundRect?ctx.roundRect(bx,by,bw,bh,10):ctx.rect(bx,by,bw,bh);ctx.fill();
+   let mx=1;for(let k=1;k<63;k++)mx=Math.max(mx,hist[k]);ctx.fillStyle='rgba(255,255,255,.85)';
+   for(let k=0;k<64;k++){const v=Math.min(1,hist[k]/mx),hh=v*(bh-12);ctx.fillRect(bx+6+k*(bw-12)/64,by+bh-6-hh,(bw-12)/64+.3,hh)}
+   if(hist[63]>n*.002){ctx.fillStyle='#f2495c';ctx.fillRect(bx+bw-8,by+6,3,bh-12)}if(hist[0]>n*.002){ctx.fillStyle='#4a7dff';ctx.fillRect(bx+5,by+6,3,bh-12)}}}
+ const gr=guideRect(W,H);
+ if(gr){ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,0,W,gr.y);ctx.fillRect(0,gr.y+gr.h,W,H-gr.y-gr.h);ctx.fillRect(0,gr.y,gr.x,gr.h);ctx.fillRect(gr.x+gr.w,gr.y,W-gr.x-gr.w,gr.h);
+  ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1;ctx.strokeRect(gr.x+.5,gr.y+.5,gr.w-1,gr.h-1)}
+ if(m.grid){const r=gr||{x:0,y:0,w:W,h:H};ctx.strokeStyle='rgba(255,255,255,.42)';ctx.lineWidth=1;ctx.beginPath();
+  for(const f of [1/3,2/3]){ctx.moveTo(r.x+r.w*f,r.y);ctx.lineTo(r.x+r.w*f,r.y+r.h);ctx.moveTo(r.x,r.y+r.h*f);ctx.lineTo(r.x+r.w,r.y+r.h*f)}ctx.stroke()}}
+$('#monBtn').onclick=e=>{e.stopPropagation();const p=$('#monPanel');p.classList.toggle('open');renderMonChips()};
+document.addEventListener('pointerdown',e=>{const p=$('#monPanel');if(p&&p.classList.contains('open')&&!p.contains(e.target)&&e.target!==$('#monBtn')&&!$('#monBtn').contains(e.target))p.classList.remove('open')});
+addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key.toLowerCase()==='m'){$('#monPanel').classList.toggle('open');renderMonChips()}});
+renderMonChips();
 /* ---------- Live view controls: full screen + hide ---------- */
 function setFull(on){document.body.classList.toggle('full',on);const u=$('#fsBtn use');if(u)u.setAttribute('href',on?'#i-shrink':'#i-expand');$('#fsBtn').setAttribute('aria-label',on?'Exit full screen':'Full screen');
  if(on){const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen({navigationUI:'hide'}).then(()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}
