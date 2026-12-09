@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0d12">
+<title>GIMBY – RS3 + ZV-E1 Control</title>
+<style>
+:root{--bg:#09090b;--s1:#111113;--s2:#17171a;--s3:#1f1f23;--s4:#27272c;--line:#232328;--line2:#2e2e34;--tx:#f4f4f5;--mut:#a1a1aa;--dim:#71717a;--acc:#ff8a3d;--acc-in:#1c0d02;--acc-soft:rgba(255,138,61,.12);--ok:#3ddc97;--bad:#f2495c;--r:16px;--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden;overscroll-behavior:none}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+button{font:inherit;font-weight:550;color:var(--tx);border:1px solid var(--line2);background:var(--s3);border-radius:12px;min-height:44px;padding:0 16px;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background .15s,border-color .15s,transform .08s}
+button:hover{background:var(--s4)}button:active{transform:scale(.98)}button:disabled{opacity:.4;pointer-events:none}
+button.pri{background:var(--acc);border-color:transparent;color:var(--acc-in)}button.pri:hover{background:#ff9a55}
+button.ghost{background:transparent;border-color:transparent;color:var(--mut)}button.ghost:hover{background:var(--s3);color:var(--tx)}
+button.icon{width:40px;min-height:40px;padding:0;border-radius:10px}
+button.on{background:var(--acc-soft);border-color:var(--acc);color:var(--acc)}
+button.lg{min-height:52px;font-size:15px}
+input,select{font:inherit;color:var(--tx);background:var(--s1);border:1px solid var(--line2);border-radius:12px;min-height:44px;padding:0 12px;width:100%;outline:none}
+input:focus,select:focus{border-color:var(--acc)}
+select{appearance:none;-webkit-appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a1a1aa' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;border:0;min-height:28px;padding:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:var(--s4)}
+input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:var(--s4)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;margin-top:-9px;box-shadow:0 1px 4px #0008}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#fff}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;color:var(--tx);font-size:14px;cursor:pointer}
+.sw input{-webkit-appearance:none;appearance:none;width:44px;min-height:0;height:26px;border-radius:99px;background:var(--s4);border:0;padding:0;position:relative;flex:none;cursor:pointer;transition:background .2s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw input:checked{background:var(--acc)}.sw input:checked::after{transform:translateX(18px)}
+#app{display:grid;grid-template-rows:auto 1fr;grid-template-columns:minmax(0,1fr);height:100%;height:100dvh}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));background:var(--s1);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em;font-size:16px}
+.mark{width:28px;height:28px;border-radius:8px;background:var(--acc);color:var(--acc-in);display:grid;place-items:center}.mark svg{width:18px;height:18px;stroke-width:2.2}
+.chips{display:flex;gap:6px;flex:1;overflow-x:auto;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{display:flex;align-items:center;gap:7px;border:1px solid var(--line2);border-radius:99px;padding:5px 11px;font-size:12px;color:var(--mut);cursor:pointer;white-space:nowrap}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--dim)}.chip.ok{color:var(--tx)}.chip.ok i{background:var(--ok)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:0;min-width:0}
+#app>*,main>*{min-width:0}.chips{min-width:0}
+#stage{position:relative;background:#000;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#wrap{position:relative;width:100%;height:100%}
+#vid,#ov{position:absolute;inset:0;width:100%;height:100%}
+#vid{object-fit:contain;background:#000}#ov{touch-action:none;cursor:crosshair}
+.glass{background:rgba(12,12,14,.62);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.08)}
+#hud{position:absolute;left:12px;bottom:12px;font:500 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:8px 11px;border-radius:10px;pointer-events:none;color:#e4e4e7;font-variant-numeric:tabular-nums}
+#rec{position:absolute;right:12px;top:12px;padding:6px 11px;border-radius:99px;font-weight:650;font-size:12px;letter-spacing:.06em;display:none;align-items:center;gap:7px}
+#rec i{width:8px;height:8px;border-radius:50%;background:var(--bad);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.25}}
+#trackMe{position:absolute;left:12px;top:12px;z-index:3;border-radius:99px;min-height:40px;color:#fff}
+#hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(ellipse at 50% 30%,#1a1a1f,#09090b 70%);overflow:auto}
+.hcard{max-width:400px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px}
+.hcard .mark{width:52px;height:52px;border-radius:15px}.hcard .mark svg{width:30px;height:30px}
+.hcard h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}.hcard p{margin:0;color:var(--mut)}
+#side{background:var(--s1);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+nav{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line)}
+nav button{flex:1;flex-direction:column;gap:4px;min-height:54px;padding:6px 2px;border:0;background:none;color:var(--dim);font-size:11px;font-weight:600;border-radius:10px}
+nav button svg.i{width:20px;height:20px}
+nav button.act{color:var(--tx);background:var(--s3)}nav button.act svg{color:var(--acc)}
+.tab{display:none;padding:16px 16px 100px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch}.tab.act{display:block}
+.row{display:flex;gap:8px;align-items:center;margin:10px 0 0}.row>*{flex:1;min-width:0}
+.card{background:var(--s2);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:0 0 12px}
+.card h3{margin:0 0 4px;font-size:15px;font-weight:650;letter-spacing:-.005em}
+.sub{color:var(--mut);font-size:13px;margin:0 0 4px}
+.sec{font-size:11px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:20px 4px 8px}
+.fld{margin-top:14px}
+.fld>label,.lab{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;margin-bottom:6px}
+.fld>label b,.lab b{color:var(--tx);font-weight:600;font-variant-numeric:tabular-nums}
+.status{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--s1);color:var(--mut);font-size:13px}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--dim)}.status.ok i{background:var(--ok)}.status.bad i{background:var(--bad)}
+#joy{width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,var(--s3),var(--s1) 70%);border:1px solid var(--line2);position:relative;margin:8px auto 16px;touch-action:none}
+#joy::before,#joy::after{content:"";position:absolute;background:var(--line2)}#joy::before{left:50%;top:14px;bottom:14px;width:1px}#joy::after{top:50%;left:14px;right:14px;height:1px}
+#knob{position:absolute;z-index:1;width:68px;height:68px;border-radius:50%;left:65px;top:65px;background:linear-gradient(180deg,#fafafa,#d4d4d8);box-shadow:0 6px 20px #000a,inset 0 -2px 0 #0002}
+#kfl{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.kf{display:grid;grid-template-columns:28px 1fr 84px auto;gap:8px;align-items:center;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 10px}
+.kf b{width:24px;height:24px;border-radius:7px;background:var(--acc-soft);color:var(--acc);display:grid;place-items:center;font-size:12px}
+.kf small{color:var(--mut);font-variant-numeric:tabular-nums}.kf input{min-height:36px;padding:0 8px;font-size:13px}
+.kf span{display:flex;gap:4px}
+#tl{width:100%;height:72px;background:var(--s1);border:1px solid var(--line);border-radius:12px;margin-top:12px;display:block}
+#log{font:11px/1.5 ui-monospace,Menlo,monospace;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:10px;height:140px;overflow:auto;white-space:pre-wrap;color:var(--mut);margin-top:10px}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:20;padding:16px;animation:fade .2s}
+#modal .box{background:var(--s2);border:1px solid var(--line2);border-radius:22px;padding:22px;max-width:520px;width:100%;max-height:90%;overflow:auto;animation:up .25s cubic-bezier(.2,.8,.2,1)}
+#modal h2{margin:0 0 6px;font-size:19px;font-weight:700;letter-spacing:-.01em}
+@keyframes fade{from{opacity:0}}@keyframes up{from{transform:translateY(24px);opacity:0}}
+.step{display:flex;gap:14px;align-items:flex-start;padding:16px 0;border-top:1px solid var(--line)}
+.step .n{background:var(--s4);color:var(--tx);font-weight:650;font-size:13px;border-radius:50%;width:28px;height:28px;display:grid;place-items:center;flex:none}
+.step b{font-weight:650}.st{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);flex:0 1 auto!important}.st.ok{color:var(--ok)}.st.bad{color:var(--bad)}
+#estop{position:fixed;right:416px;bottom:16px;z-index:15;width:64px;height:64px;border-radius:50%;padding:0;flex-direction:column;gap:2px;font-size:10px;font-weight:750;letter-spacing:.08em;background:var(--bad);border:0;color:#fff;box-shadow:0 8px 24px rgba(242,73,92,.4)}
+#estop svg{width:20px;height:20px}
+#toast{position:fixed;left:50%;top:max(16px,env(safe-area-inset-top));transform:translate(-50%,-140%);z-index:30;padding:10px 16px;border-radius:99px;font-size:13px;font-weight:550;transition:transform .3s cubic-bezier(.2,.8,.2,1);max-width:calc(100% - 32px);text-align:center}
+#toast.show{transform:translate(-50%,0)}
+@media(max-width:820px){
+ main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+ #stage{height:clamp(210px,56.25vw,50vh)}
+ #bSetup{width:44px;padding:0}#bSetup .lbl{display:none}
+ #side{border-left:0;border-top:1px solid var(--line)}
+ nav{position:fixed;left:0;right:0;bottom:0;z-index:10;background:rgba(17,17,19,.92);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line);border-bottom:0;padding:6px 8px calc(6px + var(--sb))}
+ .tab{padding:14px 14px calc(170px + var(--sb))}
+ #estop{bottom:calc(84px + var(--sb));right:14px;width:58px;height:58px}
+ #joy{width:170px;height:170px}#knob{left:51px;top:51px;width:66px;height:66px}
+ header{padding-left:12px;padding-right:12px}.brand span{display:none}
+ #modal{align-items:flex-end;padding:0}#modal .box{border-radius:22px 22px 0 0;max-height:88%;padding-bottom:calc(22px + var(--sb))}
+}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-mark" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></symbol><symbol id="i-control" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 5.5v1.5M12 17v1.5M5.5 12H7M17 12h1.5"/></symbol><symbol id="i-track" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="10" r="2.5"/><path d="M7.8 17c.8-1.9 2.3-3 4.2-3s3.4 1.1 4.2 3"/></symbol><symbol id="i-keys" viewBox="0 0 24 24"><path d="M6 8.5 9.5 12 6 15.5 2.5 12z"/><path d="M18 8.5l3.5 3.5-3.5 3.5-3.5-3.5z"/><path d="M9.5 12h5"/></symbol><symbol id="i-camera" viewBox="0 0 24 24"><path d="M4.5 7.5h2.8l1.5-2h6.4l1.5 2h2.8A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1.5-1.5z"/><circle cx="12" cy="13" r="3.5"/></symbol><symbol id="i-setup" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2A.8.8 0 0 0 8 5.8z" fill="currentColor" stroke="none"/></symbol><symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol><symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 15.8v.2"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5V8H8"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></symbol><symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/></symbol><symbol id="i-shutter" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/></symbol><symbol id="i-focus" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2"/></symbol><symbol id="i-bt" viewBox="0 0 24 24"><path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/></symbol><symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20c1-3.8 3.7-6 7-6s6 2.2 7 6"/></symbol><symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="13" rx="2"/><path d="M8 20.5h8"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M10 7V4.5h4V7M6.5 7l1 13h9l1-13"/></symbol><symbol id="i-go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol><symbol id="i-center" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="12" r="2.5"/></symbol><symbol id="i-axes" viewBox="0 0 24 24"><path d="M12 3v9l7 4M12 12l-7 4"/><circle cx="12" cy="12" r="1.5"/></symbol><symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.5 16a8 8 0 1 1 15 0"/><path d="M12 13l3.5-4"/></symbol><symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol></svg>
+<div id="app">
+<header><div class="brand"><div class="mark"><svg class="i"><use href="#i-mark"/></svg></div><span>GIMBY</span></div>
+<div class="chips"><span class="chip" id="cG"><i></i><span>Gimbal</span></span><span class="chip" id="cC"><i></i><span>Camera</span></span><span class="chip" id="cV"><i></i><span>Live view</span></span><span class="chip" id="cT"><i></i><span>Tracking</span></span></div>
+<button id="bSetup" class="pri"><svg class="i"><use href="#i-link"/></svg><span class="lbl">Connect</span></button></header>
+<main>
+<section id="stage"><div id="wrap"><video id="vid" playsinline muted autoplay></video><canvas id="ov"></canvas>
+<div id="rec" class="glass"><i></i>REC</div><div id="hud" class="glass">yaw 0.0° pitch 0.0°</div></div>
+<button id="trackMe" class="glass" style="display:none"><svg class="i"><use href="#i-person"/></svg>Track me</button>
+<div id="hint"><div class="hcard"><div class="mark"><svg class="i"><use href="#i-mark"/></svg></div><h1>GIMBY</h1><p>Control your RS3 and ZV-E1 over Bluetooth. Your phone's camera becomes the tracking eye, with no cables and no extra apps.</p><div class="row" style="width:100%"><button class="pri lg" id="bStart">Get started</button><button class="lg" id="bDemo">Try demo</button></div></div></div>
+</section>
+<aside id="side">
+<nav><button data-t="t1" class="act"><svg class="i"><use href="#i-control"/></svg>Control</button><button data-t="t2"><svg class="i"><use href="#i-track"/></svg>Track</button><button data-t="t3"><svg class="i"><use href="#i-keys"/></svg>Moves</button><button data-t="t4"><svg class="i"><use href="#i-camera"/></svg>Camera</button><button data-t="t5"><svg class="i"><use href="#i-setup"/></svg>Setup</button></nav>
+<div class="tab act" id="t1"></div><div class="tab" id="t2"></div><div class="tab" id="t3"></div><div class="tab" id="t4"></div><div class="tab" id="t5"></div>
+</aside></main></div>
+<button id="estop"><svg class="i"><use href="#i-stop"/></svg>STOP</button>
+<div id="toast" class="glass"></div>
+<div id="modal"><div class="box" id="mbox"></div></div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const DEF={scale:10,ctrl:1,cmdType:3,cal:1,maxSpeed:90,
+ map:[{a:'yaw',s:1},{a:'roll',s:1},{a:'pitch',s:1}],mapDone:false,
+ kp:2.2,kd:.35,dead:.03,lead:120,tx:.5,ty:.5,ai:true,camSel:'environment',hFov:70};
+let cfg=Object.assign({},DEF);
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('gimby.cfg')||'{}'))}catch(e){}
+const saveCfg=()=>{try{localStorage.setItem('gimby.cfg',JSON.stringify(cfg))}catch(e){}};
+const logEl=()=>$('#log');
+function log(m){const e=logEl();if(!e)return;e.textContent+=m+'\n';if(e.textContent.length>6000)e.textContent=e.textContent.slice(-4000);e.scrollTop=1e9}
+let toastT=0;function toast(m){const t=$('#toast');if(!t)return;t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
+const IC=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
+const hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join(' ');
+
+/* ---------- DUML framing (RS3 BLE) ---------- */
+function crc8(b){let c=0x77;for(const x of b){c^=x;for(let i=0;i<8;i++)c=c&1?(c>>>1)^0x8C:c>>>1}return c&255}
+function crc16(b){let c=0x3692;for(const x of b){c^=x;for(let i=0;i<8;i++)c=c&1?(c>>>1)^0x8408:c>>>1}return c&0xFFFF}
+let seq=0x100;
+function buildFrame(set,id,payload,o={}){
+ const type=o.type??cfg.cmdType,len=11+payload.length+2,f=new Uint8Array(len);
+ seq=(seq+1)&0xFFFF;
+ f[0]=0x55;f[1]=len&255;f[2]=((len>>8)&3)|(1<<2);f[3]=crc8(f.subarray(0,3));
+ f[4]=o.src??2;f[5]=o.dst??4;f[6]=seq&255;f[7]=seq>>8;f[8]=type;f[9]=set;f[10]=id;
+ f.set(payload,11);const c=crc16(f.subarray(0,len-2));f[len-2]=c&255;f[len-1]=c>>8;return f}
+function speedFrame(slots){ // slots = deg/s for wire slot 0,1,2
+ const p=new Uint8Array(7),dv=new DataView(p.buffer);
+ for(let i=0;i<3;i++)dv.setInt16(i*2,clamp(Math.round(slots[i]*cfg.scale),-3600,3600),true);
+ p[6]=cfg.ctrl;return buildFrame(0x04,0x0C,p)}
+function parseFrame(f){if(f[0]!==0x55||f.length<13)return null;const len=f[1]|((f[2]&3)<<8);
+ return{len,okLen:len===f.length,crc8ok:crc8(f.subarray(0,3))===f[3],crc16ok:crc16(f.subarray(0,len-2))===(f[len-2]|f[len-1]<<8),set:f[9],id:f[10],payload:f.slice(11,len-2)}}
+
+/* ---------- Gimbal state + sender loop ---------- */
+const G={tr:null,connected:false,name:'',cmd:{yaw:0,pitch:0,roll:0},at:0,pose:{yaw:0,pitch:0,roll:0},busy:false,idleSent:0,tx:0,rx:0,lastT:performance.now()};
+function setRate(yaw,pitch,roll=0){const m=cfg.maxSpeed;G.cmd={yaw:clamp(yaw,-m,m),pitch:clamp(pitch,-m,m),roll:clamp(roll,-m,m)};G.at=performance.now()}
+function stopGimbal(){G.cmd={yaw:0,pitch:0,roll:0};G.at=performance.now();G.idleSent=0}
+function slotValues(c){return cfg.map.map(m=>c[m.a]*m.s)}
+async function tick(){
+ const now=performance.now(),dt=Math.min(.2,(now-G.lastT)/1000);G.lastT=now;
+ let c=G.cmd;if(now-G.at>400)c={yaw:0,pitch:0,roll:0}; // dead-man: commands expire
+ // integrate what we command into the pose estimate (gimbal gives no position feedback)
+ if(!G.connected||!G.tr)return;
+ const raw=G.raw&&now<G.rawUntil?G.raw:null;
+ const k=cfg.cal;if(!raw){G.pose.yaw+=c.yaw*dt*k;G.pose.pitch+=c.pitch*dt*k;G.pose.roll+=c.roll*dt*k}
+ const moving=raw||c.yaw||c.pitch||c.roll;
+ if(!moving){if(G.idleSent>=8)return;G.idleSent++}else G.idleSent=0;
+ if(G.busy)return; // single-flight: never queue stale frames
+ G.busy=true;
+ try{const f=speedFrame(raw||slotValues(c));G.tx++;await G.tr.write(f)}catch(e){log('write error: '+e.message)}
+ G.busy=false}
+setInterval(tick,50);
+const poseTxt=()=>`PAN ${G.pose.yaw.toFixed(1)}°   TILT ${G.pose.pitch.toFixed(1)}°`;
+
+/* ---------- Transports ---------- */
+const UU=s=>`0000${s}-0000-1000-8000-00805f9b34fb`;
+const SVC_G=UU('fff0'),CH_TX=UU('fff5'),CH_RX=UU('fff4');
+const SVC_S='8000ff00-ff00-ffff-ffff-ffffffffffff',CH_S1=UU('ff01'),CH_S2=UU('ff02');
+class BleGimbal{
+ async connect(dev){this.dev=dev;
+  dev.addEventListener('gattserverdisconnected',()=>this.lost());
+  let err;for(let i=0;i<4;i++){try{
+   const s=await dev.gatt.connect();const sv=await s.getPrimaryService(SVC_G);
+   this.txc=await sv.getCharacteristic(CH_TX);
+   try{const rx=await sv.getCharacteristic(CH_RX);await rx.startNotifications();
+    rx.addEventListener('characteristicvaluechanged',e=>{const b=new Uint8Array(e.target.value.buffer);G.rx++;const p=parseFrame(b);log('RX '+hex(b)+(p?` [crc ${p.crc16ok?'ok':'bad'}]`:''))})}catch(e){log('notify unavailable: '+e.message)}
+   return}catch(e){err=e;log('connect try '+(i+1)+': '+e.message);await new Promise(r=>setTimeout(r,600))}}
+  throw err}
+ async write(f){const c=this.txc;if(c.properties.writeWithoutResponse&&c.writeValueWithoutResponse)return c.writeValueWithoutResponse(f);return c.writeValue(f)}
+ async lost(){if(this.closing)return;G.connected=false;paint();log('Gimbal link lost – reconnecting…');
+  for(let i=0;i<6&&!this.closing;i++){try{await this.connect(this.dev);G.connected=true;paint();log('Gimbal reconnected');toast('Gimbal reconnected');return}catch(e){await new Promise(r=>setTimeout(r,1200))}}
+  toast('Gimbal disconnected')}
+ close(){this.closing=true;try{this.dev.gatt.disconnect()}catch(e){}}}
+class DemoGimbal{async connect(){}async write(f){G.rx++}close(){}}
+async function connectGimbal(all=false){
+ if(!window.isSecureContext)throw new Error('Bluetooth needs a secure page. Open GIMBY from an https:// address.');
+ if(!navigator.bluetooth)throw new Error('This browser has no Web Bluetooth. Use Chrome or Edge (Android/Windows/Mac/Linux). On iPhone use the Bluefy browser.');
+ const o={optionalServices:[SVC_G]};
+ if(all)o.acceptAllDevices=true;else o.filters=[{namePrefix:'DJI'},{namePrefix:'RS'},{namePrefix:'Ronin'},{services:[SVC_G]}];
+ const dev=await navigator.bluetooth.requestDevice(o);
+ const tr=new BleGimbal();await tr.connect(dev);
+ if(G.tr)G.tr.close();G.tr=tr;G.connected=true;G.name=dev.name||'Gimbal';paint();log('Gimbal connected: '+G.name);return G.name}
+function demoGimbal(){G.tr=new DemoGimbal();G.connected=true;G.name='Demo gimbal';G.demo=true;paint();log('Demo gimbal on')}
+
+/* ---------- Sony ZV-E1 Bluetooth remote ---------- */
+const CAM={dev:null,ch:null,connected:false,rec:false,busy:Promise.resolve()};
+async function connectCamera(all=false){
+ if(!navigator.bluetooth)throw new Error('No Web Bluetooth in this browser.');
+ const o={optionalServices:[SVC_S]};
+ if(all)o.acceptAllDevices=true;else o.filters=[{services:[SVC_S]},{namePrefix:'ILCE'},{namePrefix:'ZV'}];
+ const dev=await navigator.bluetooth.requestDevice(o);
+ dev.addEventListener('gattserverdisconnected',()=>{CAM.connected=false;paint();setTimeout(()=>camReconnect(),1500)});
+ CAM.dev=dev;await camOpen();log('Camera connected: '+dev.name)}
+async function camOpen(){let e;for(let i=0;i<4;i++){try{
+ const s=await CAM.dev.gatt.connect(),sv=await s.getPrimaryService(SVC_S);CAM.ch=await sv.getCharacteristic(CH_S1);
+ try{const n=await sv.getCharacteristic(CH_S2);await n.startNotifications();n.addEventListener('characteristicvaluechanged',ev=>log('CAM '+hex(new Uint8Array(ev.target.value.buffer))))}catch(x){}
+ CAM.connected=true;paint();return}catch(x){e=x;await new Promise(r=>setTimeout(r,700))}}throw e}
+async function camReconnect(){if(CAM.connected||!CAM.dev)return;try{await camOpen();toast('Camera reconnected')}catch(e){}}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function camSend(bytes){CAM.busy=CAM.busy.then(async()=>{if(!CAM.connected)throw new Error('Camera not connected');await CAM.ch.writeValueWithResponse(new Uint8Array(bytes))}).catch(e=>{toast(e.message);log(e.message)});return CAM.busy}
+async function camRecToggle(){await camSend([1,0x0f]);await sleep(120);await camSend([1,0x0e]);CAM.rec=!CAM.rec;paint()}
+async function camPhoto(){await camSend([1,7]);await sleep(350);await camSend([1,9]);await sleep(120);await camSend([1,8]);await sleep(80);await camSend([1,6])}
+async function camAF(){await camSend([1,0x15]);await sleep(500);await camSend([1,0x14])}
+/* ---------- Live view: phone camera (no cable, no app) or desktop window capture ---------- */
+const vid=$('#vid'),ov=$('#ov'),octx=ov.getContext('2d');
+const V={stream:null,ok:false,res:'720'};
+const MOBILE=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
+let wakeLock=null; // keep the phone screen on while filming, otherwise the page pauses and tracking stops
+async function keepAwake(){try{if('wakeLock' in navigator&&!wakeLock){wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null})}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&V.ok)keepAwake()});
+function stopStream(){if(V.stream)V.stream.getTracks().forEach(t=>t.stop());V.stream=null}
+async function startCam(sel){ // sel: 'environment' | 'user' | a deviceId
+ if(!window.isSecureContext)throw new Error('The camera needs a secure page. Open GIMBY from an https:// address (not a file or http link).');
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('This browser cannot open the camera. Use Chrome on Android, or Safari / Bluefy on iPhone.');
+ stopStream();sel=sel||cfg.camSel||'environment';
+ const h=V.res==='1080'?1080:720,w=Math.round(h*16/9);
+ const video={width:{ideal:w},height:{ideal:h},frameRate:{ideal:30,max:60}};
+ if(sel==='environment'||sel==='user')video.facingMode={ideal:sel};else video.deviceId={exact:sel};
+ try{V.stream=await navigator.mediaDevices.getUserMedia({audio:false,video})}
+ catch(e){if(e.name==='NotAllowedError'||e.name==='SecurityError')throw new Error('Camera permission blocked. Allow camera access for this page in the browser settings, then try again.');
+  if(e.name==='OverconstrainedError'||e.name==='NotFoundError'||e.name==='NotReadableError'){V.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'}}});sel='environment'}else throw e}
+ vid.srcObject=V.stream;await vid.play();
+ const t=V.stream.getVideoTracks()[0],st=t.getSettings();cfg.camSel=sel;saveCfg();V.ok=true;V.screen=false;
+ t.addEventListener('ended',()=>{V.ok=false;paint();toast('Camera stopped')});
+ $('#hint').style.display='none';keepAwake();loadAI();fitWrap();paint();fillCams();
+ log('Video: '+(t.label||'phone camera')+' '+(st.width||'?')+'x'+(st.height||'?')+'@'+Math.round(st.frameRate||0));return t.label||'Phone camera'}
+async function fillCams(){const s=$('#camSel');if(!s)return;let l=[];try{l=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.deviceId&&d.label)}catch(e){}
+ s.innerHTML='<option value="environment">Back camera – same direction as the ZV-E1 lens</option><option value="user">Front camera – screen facing you</option>'+l.map(d=>`<option value="${d.deviceId}">${d.label.replace(/</g,'&lt;')}</option>`).join('');
+ s.value=[...s.options].some(o=>o.value===cfg.camSel)?cfg.camSel:'environment'}
+async function startScreen(){ // desktop only: capture a window showing the camera (e.g. Sony's PC remote viewer over Wi-Fi)
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia)throw new Error('This browser cannot capture the screen. Use desktop Chrome or Edge.');
+ stopStream();
+ V.stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:60}},audio:false});
+ vid.srcObject=V.stream;await vid.play();V.ok=true;V.screen=true;$('#hint').style.display='none';keepAwake();loadAI();fitWrap();
+ V.stream.getVideoTracks()[0].addEventListener('ended',()=>{V.ok=false;paint();toast('Screen capture ended')});paint();log('Video: screen capture')}
+function fitWrap(){ // size the video box to the exact picture shape so taps/boxes line up with the image
+ const s=$('#stage').getBoundingClientRect(),el=$('#wrap');if(!s.width||!s.height)return;
+ const ar=vid.videoWidth&&vid.videoHeight?vid.videoWidth/vid.videoHeight:16/9;let w=s.width,h=w/ar;if(h>s.height){h=s.height;w=h*ar}
+ el.style.width=Math.floor(w)+'px';el.style.height=Math.floor(h)+'px'}
+['loadedmetadata','resize'].forEach(ev=>vid.addEventListener(ev,fitWrap));addEventListener('resize',fitWrap);addEventListener('orientationchange',()=>setTimeout(fitWrap,350));
+function fovs(){const L=cfg.hFov,w=vid.videoWidth||16,h=vid.videoHeight||9;return w>=h?[L,L*h/w]:[L*w/h,L]} // hFov = long side of the picture
+async function demoVideo(){ // synthetic moving subject so everything can be tried without hardware
+ const c=document.createElement('canvas');c.width=1280;c.height=720;const x=c.getContext('2d');
+ let t0=performance.now();const draw=()=>{const t=(performance.now()-t0)/1000;
+  const ox=-G.pose.yaw*18,oy=G.pose.pitch*18;x.fillStyle='#223';x.fillRect(0,0,1280,720);x.fillStyle='#2d3a55';for(let i=-30;i<44;i++){const bx=i*100+ox;if(bx>-80&&bx<1300)x.fillRect(bx,560+(((i%3)+3)%3)*10+oy,70,160)}
+  const px=640+Math.sin(t*.6)*420+ox,py=360+Math.sin(t*.9)*60+oy;
+  x.fillStyle='#ff6a2b';x.beginPath();x.ellipse(px,py+70,50,80,0,0,7);x.fill();x.fillStyle='#ffd7b0';x.beginPath();x.arc(px,py-40,32,0,7);x.fill();
+  x.fillStyle='#fff';x.font='20px monospace';x.fillText('DEMO – drag a box around the orange person',20,30);requestAnimationFrame(draw)};draw();
+ stopStream();vid.srcObject=c.captureStream(30);await vid.play();V.ok=true;V.screen=false;$('#hint').style.display='none';fitWrap();paint()}
+
+/* ---------- Tracker: color-histogram mean-shift + optional AI person assist ---------- */
+const PW=256;let PH=144;const pc=document.createElement('canvas'),pctx=pc.getContext('2d',{willReadFrequently:true});
+const TR={on:false,box:null,w:null,ref:1,refM:1,state:'off',lost:0,vel:{x:0,y:0},isPerson:false,fr:0,bins:null,prev:null,err:{x:0,y:0},cmd:{y:0,p:0},dets:[],aiReady:false,aiBusy:false,aiAt:0,model:null,aiState:'off'};
+function binOf(r,g,b){const y=.299*r+.587*g+.114*b,cb=128-.1687*r-.3313*g+.5*b,cr=128+.5*r-.4187*g-.0813*b;
+ return(Math.min(7,cb>>5)<<5)|(Math.min(7,cr>>5)<<2)|Math.min(3,y>>6)}
+function computeBins(){const w=PW;PH=Math.max(36,Math.round(PW*(vid.videoHeight||9)/(vid.videoWidth||16)));
+ if(pc.width!==w||pc.height!==PH){pc.width=w;pc.height=PH}
+ pctx.drawImage(vid,0,0,w,PH);const d=pctx.getImageData(0,0,w,PH).data,n=w*PH;
+ if(!TR.bins||TR.bins.length!==n)TR.bins=new Uint8Array(n);
+ for(let i=0,j=0;i<n;i++,j+=4)TR.bins[i]=binOf(d[j],d[j+1],d[j+2])}
+const rect=b=>({x0:Math.max(0,Math.floor(b.x*PW)),y0:Math.max(0,Math.floor(b.y*PH)),x1:Math.min(PW,Math.ceil((b.x+b.w)*PW)),y1:Math.min(PH,Math.ceil((b.y+b.h)*PH))});
+function histOf(b){const r=rect(b),h=new Float32Array(256);let s=0;const cx=(r.x0+r.x1)/2,cy=(r.y0+r.y1)/2,rx=(r.x1-r.x0)/2||1,ry=(r.y1-r.y0)/2||1;
+ for(let y=r.y0;y<r.y1;y++)for(let x=r.x0;x<r.x1;x++){const dx=(x-cx)/rx,dy=(y-cy)/ry,k=1-(dx*dx+dy*dy);if(k>0){h[TR.bins[y*PW+x]]+=k;s+=k}}
+ if(s)for(let i=0;i<256;i++)h[i]/=s;return h}
+function weightsFor(b,obj){ // object/background ratio -> distinctive colors score high
+ const big={x:b.x-b.w*.6,y:b.y-b.h*.6,w:b.w*2.2,h:b.h*2.2},bg=histOf(big),w=new Float32Array(256);
+ for(let i=0;i<256;i++)w[i]=Math.min(1,obj[i]/(bg[i]+.004));return w}
+function selectBox(b,person=false){TR.fr=0;computeBins();
+ b={x:clamp(b.x,0,.98),y:clamp(b.y,0,.98),w:clamp(b.w,.03,1),h:clamp(b.h,.03,1)};b.w=Math.min(b.w,1-b.x);b.h=Math.min(b.h,1-b.y);
+ TR.obj=histOf(b);TR.w=weightsFor(b,TR.obj);TR.box=b;TR.b0={w:b.w,h:b.h};TR.isPerson=person;
+ TR.ref=Math.max(.05,boxMean(b));TR.lost=0;TR.sm=null;TR.fw={y:0,p:0};TR.vel={x:0,y:0};TR.state='tracking';TR.on=true;TR.prevT=0;TR.err={x:0,y:0};paint()}
+function boxMean(b){const r=rect(b);let s=0,n=0;for(let y=r.y0;y<r.y1;y++)for(let x=r.x0;x<r.x1;x++){s+=TR.w[TR.bins[y*PW+x]];n++}return n?s/n:0}
+function stopTrack(){TR.on=false;TR.state='off';TR.box=null;stopGimbal();paint()}
+function trackStep(now){
+ const b=TR.box;if(!b)return;computeBins();const pb={x:b.x,y:b.y,w:b.w,h:b.h};
+ const dt=TR.prevT?Math.min(.2,(now-TR.prevT)/1000):.033;TR.prevT=now;
+ // window centered on prediction, mean-shift iterations
+ let cx=b.x+b.w/2+TR.vel.x*dt,cy=b.y+b.h/2+TR.vel.y*dt;const ww=b.w*1.3*PW,hh=b.h*1.3*PH;
+ let m00=0;for(let it=0;it<9;it++){
+  const x0=Math.max(0,Math.round(cx*PW-ww/2)),x1=Math.min(PW,Math.round(cx*PW+ww/2)),y0=Math.max(0,Math.round(cy*PH-hh/2)),y1=Math.min(PH,Math.round(cy*PH+hh/2));
+  let sx=0,sy=0;m00=0;for(let y=y0;y<y1;y++){const o=y*PW;for(let x=x0;x<x1;x++){const w=TR.w[TR.bins[o+x]];if(w>.02){m00+=w;sx+=w*x;sy+=w*y}}}
+  if(m00<1e-3)break;const nx=sx/m00/PW,ny=sy/m00/PH,mv=Math.hypot((nx-cx)*PW,(ny-cy)*PH);cx=nx;cy=ny;if(mv<.4)break}
+ // size adaptation (gentle, bounded)
+ const curArea=b.w*b.h*PW*PH;let nb={x:cx-b.w/2,y:cy-b.h/2,w:b.w,h:b.h};
+ const sc=clamp(Math.sqrt(m00/(curArea*TR.ref*1.25)),.95,1.05),s=1+(sc-1)*.08;
+ nb.w=clamp(b.w*s,TR.b0.w*.5,TR.b0.w*2.2);nb.h=clamp(b.h*s,TR.b0.h*.5,TR.b0.h*2.2);nb.x=cx-nb.w/2;nb.y=cy-nb.h/2;
+ nb.x=clamp(nb.x,-nb.w*.4,1-nb.w*.6);nb.y=clamp(nb.y,-nb.h*.4,1-nb.h*.6);
+ const score=boxMean({x:clamp(nb.x,0,1),y:clamp(nb.y,0,1),w:Math.min(nb.w,1-Math.max(0,nb.x)),h:Math.min(nb.h,1-Math.max(0,nb.y))})/TR.ref;
+ TR.sm=TR.sm==null?score:TR.sm*.7+score*.3;TR.score=TR.sm;
+ if(TR.sm<.4){TR.lost++;if(TR.lost>6)TR.state='lost'}else if(TR.sm>.48){TR.lost=0;TR.state='tracking'}
+ if(TR.state==='tracking'||TR.lost<=6){
+  const vx=(nb.x+nb.w/2-(b.x+b.w/2))/dt,vy=(nb.y+nb.h/2-(b.y+b.h/2))/dt;TR.vel.x=TR.vel.x*.6+vx*.4;TR.vel.y=TR.vel.y*.6+vy*.4;
+  TR.box=nb;
+  if(score>.85&&++TR.fr%20===0){const h2=histOf(nb);for(let i=0;i<256;i++)TR.obj[i]=TR.obj[i]*.96+h2[i]*.04;TR.w=weightsFor(nb,TR.obj)}}
+ else TR.vel.x=TR.vel.y=0;
+ if(TR.state==='lost'&&TR.fr++%6===0)reacquire();
+ aiAssist(now);control(dt,now)}
+function reacquire(){ // global search with integral image of weights
+ const W=PW,H=PH,I=new Float32Array((W+1)*(H+1));
+ for(let y=0;y<H;y++){let rs=0;for(let x=0;x<W;x++){rs+=TR.w[TR.bins[y*W+x]];I[(y+1)*(W+1)+x+1]=I[y*(W+1)+x+1]+rs}}
+ const bw=Math.max(4,Math.round(TR.b0.w*W)),bh=Math.max(4,Math.round(TR.b0.h*H));let best=0,bx=0,by=0;
+ for(let y=0;y+bh<=H;y+=2)for(let x=0;x+bw<=W;x+=2){const s=I[(y+bh)*(W+1)+x+bw]-I[y*(W+1)+x+bw]-I[(y+bh)*(W+1)+x]+I[y*(W+1)+x];if(s>best){best=s;bx=x;by=y}}
+ const mean=best/(bw*bh);if(mean/TR.ref>.7){TR.box={x:bx/W,y:by/H,w:TR.b0.w,h:TR.b0.h};TR.lost=0;TR.state='tracking';TR.vel={x:0,y:0}}}
+function control(dt,now){
+ if(now<(G.manualUntil||0))return;
+ const b=TR.box;if(!b||TR.state!=='tracking'){TR.cmd.y*=.5;TR.cmd.p*=.5;if(Math.abs(TR.cmd.y)<.5&&Math.abs(TR.cmd.p)<.5)TR.cmd.y=TR.cmd.p=0;setRate(TR.cmd.y,TR.cmd.p);return}
+ const cx=b.x+b.w/2,cy=b.y+(TR.isPerson?.38:.5)*b.h,L=cfg.lead/1000;
+ let ex=cx+TR.vel.x*L-cfg.tx,ey=cy+TR.vel.y*L-cfg.ty;
+ const [hf,vf]=fovs();
+ if(Math.abs(ex)<cfg.dead)ex=0;if(Math.abs(ey)<cfg.dead)ey=0;
+ const eY=ex*hf,eP=-ey*vf,dY=(eY-TR.err.x)/dt,dP=(eP-TR.err.y)/dt;TR.err={x:eY,y:eP};
+ // subject's world angular velocity = what we see it do + what the camera is doing; feed it forward
+ const W=TR.fw||(TR.fw={y:0,p:0});const conf=clamp(((TR.sm||0)-.45)/.35,0,1);W.y=W.y*.85+(TR.vel.x*hf+TR.cmd.y)*.15*conf;W.p=W.p*.85+(-TR.vel.y*vf+TR.cmd.p)*.15*conf;
+ const edge=b.x<=.005||b.y<=.005||b.x+b.w>=.995||b.y+b.h>=.995;TR.edgeT=edge?(TR.edgeT||now):0;
+ if(TR.edgeT&&now-TR.edgeT>1500){TR.state='lost';TR.cmd.y=TR.cmd.p=0;W.y=W.p=0;setRate(0,0);return}
+ let y=.7*W.y+cfg.kp*eY+cfg.kd*clamp(dY,-200,200),p=.7*W.p+cfg.kp*eP+cfg.kd*clamp(dP,-200,200);
+ y=TR.cmd.y*.45+y*.55;p=TR.cmd.p*.45+p*.55;const m=cfg.trackMax||60;
+ TR.cmd.y=clamp(y,-m,m);TR.cmd.p=clamp(p,-m,m);setRate(TR.cmd.y,TR.cmd.p)}
+/* AI person assist (TensorFlow.js COCO-SSD, loaded on demand; tracking works without it) */
+function loadAI(){if(TR.aiState!=='off'||!cfg.ai)return;TR.aiState='loading';paint();
+ const add=s=>new Promise((res,rej)=>{const e=document.createElement('script');e.src=s;e.onload=res;e.onerror=()=>rej(new Error('load '+s));document.head.appendChild(e)});
+ add('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js').then(()=>add('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js')).then(()=>cocoSsd.load({base:'lite_mobilenet_v2'})).then(m=>{TR.model=m;TR.aiReady=true;TR.aiState='ready';log('AI person assist ready');paint()}).catch(e=>{TR.aiState='failed';log('AI unavailable ('+e.message+') – using color tracker only');paint()})}
+function detect(){if(!TR.aiReady||TR.aiBusy||!V.ok)return Promise.resolve([]);TR.aiBusy=true;
+ const c=detect.c||(detect.c=document.createElement('canvas'));c.width=384;c.height=Math.round(384*(vid.videoHeight||9)/(vid.videoWidth||16));c.getContext('2d').drawImage(vid,0,0,c.width,c.height);
+ return TR.model.detect(c,6,.45).then(r=>{TR.aiBusy=false;TR.dets=r.filter(d=>d.class==='person').map(d=>({x:d.bbox[0]/c.width,y:d.bbox[1]/c.height,w:d.bbox[2]/c.width,h:d.bbox[3]/c.height,s:d.score}));return TR.dets}).catch(()=>{TR.aiBusy=false;return[]})}
+const iou=(a,b)=>{const x=Math.max(a.x,b.x),y=Math.max(a.y,b.y),X=Math.min(a.x+a.w,b.x+b.w),Y=Math.min(a.y+a.h,b.y+b.h),i=Math.max(0,X-x)*Math.max(0,Y-y);return i/(a.w*a.h+b.w*b.h-i||1)};
+function aiAssist(now){if(!cfg.ai||!TR.aiReady||!TR.isPerson||now-TR.aiAt<220)return;TR.aiAt=now;
+ detect().then(ds=>{if(!TR.on||!TR.box||!ds.length)return;
+  let best=null,bs=0;for(const d of ds){const sc=iou(d,TR.box);if(sc>bs){bs=sc;best=d}}
+  if(best&&bs>.25){const b=TR.box,a=.45;TR.box={x:b.x+(best.x-b.x)*a,y:b.y+(best.y-b.y)*a,w:b.w+(best.w-b.w)*a,h:b.h+(best.h-b.h)*a};TR.b0={w:best.w,h:best.h};if(TR.state==='lost'){TR.state='tracking';TR.lost=0}}
+  else if(TR.state==='lost'){computeBins();let top=null,ts=0;for(const d of ds){const h=histOf(d);let s=0;for(let i=0;i<256;i++)s+=Math.min(h[i],TR.obj[i]);if(s>ts){ts=s;top=d}}if(top&&ts>.5){TR.box={...top};TR.lost=0;TR.state='tracking';TR.vel={x:0,y:0}}}})}
+async function trackMe(){if(!V.ok){toast('Start live view first');return}
+ if(!cfg.ai){cfg.ai=true;saveCfg();const c=$('#ai');if(c)c.checked=true}loadAI();
+ if(!TR.aiReady){toast(TR.aiState==='failed'?'AI unavailable – tap yourself or draw a box':'AI loading – try again in a few seconds, or tap yourself');return}
+ let ds=TR.on?[]:TR.dets;for(let i=0;i<10&&!ds.length;i++){ds=await detect();if(!ds.length)await sleep(150)}
+ if(!ds.length){toast('No person in view – step into frame, or draw a box');return}
+ const p=ds.slice().sort((a,b)=>b.w*b.h-a.w*a.h)[0];selectBox({x:p.x,y:p.y,w:p.w,h:p.h},true);toast('Tracking you')}
+function personAt(px,py){const c=TR.dets.filter(d=>px>=d.x&&px<=d.x+d.w&&py>=d.y&&py<=d.y+d.h).sort((a,b)=>a.w*a.h-b.w*b.h);return c[0]}
+/* ---------- Keyframe path engine (monotone cubic Hermite: smooth, no overshoot) ---------- */
+function makePath(pts,mode){ // pts:[{t,v:[y,p,r]}]
+ const n=pts.length,M=[0,1,2].map(a=>{const m=new Array(n).fill(0);
+  if(mode==='flow')for(let k=1;k<n-1;k++){const h0=pts[k].t-pts[k-1].t,h1=pts[k+1].t-pts[k].t,d0=(pts[k].v[a]-pts[k-1].v[a])/h0,d1=(pts[k+1].v[a]-pts[k].v[a])/h1;m[k]=d0*d1>0?2*d0*d1/(d0+d1):0}return m});
+ return{dur:pts[n-1].t,at(t){t=clamp(t,0,pts[n-1].t);let k=0;while(k<n-2&&t>pts[k+1].t)k++;
+  const a=pts[k],b=pts[k+1],h=b.t-a.t||1e-6,s=(t-a.t)/h,s2=s*s,s3=s2*s,p=[],v=[];
+  for(let i=0;i<3;i++){const y0=a.v[i],y1=b.v[i],m0=M[i][k],m1=M[i][k+1];
+   p[i]=(2*s3-3*s2+1)*y0+(s3-2*s2+s)*h*m0+(-2*s3+3*s2)*y1+(s3-s2)*h*m1;
+   v[i]=((6*s2-6*s)*y0+(3*s2-4*s+1)*h*m0+(-6*s2+6*s)*y1+(3*s2-2*s)*h*m1)/h}
+  return{p,v}}}}
+const KF={list:[],playing:false,loop:false,mode:'flow',timer:null,t0:0,path:null,phase:''};
+try{KF.list=JSON.parse(localStorage.getItem('gimby.kf')||'[]')}catch(e){}
+const saveKF=()=>{try{localStorage.setItem('gimby.kf',JSON.stringify(KF.list))}catch(e){}};
+function addKF(){const p=G.pose;KF.list.push({yaw:+p.yaw.toFixed(2),pitch:+p.pitch.toFixed(2),roll:+p.roll.toFixed(2),dur:KF.list.length?3:0});saveKF();renderKF();toast('Keyframe '+KF.list.length+' set')}
+function buildPath(){let t=0;const pts=KF.list.map((k,i)=>{if(i)t+=Math.max(.2,k.dur||1);return{t,v:[k.yaw,k.pitch,k.roll]}});return makePath(pts,KF.mode)}
+function runPath(path,done){KF.path=path;KF.t0=performance.now();KF.playing=true;clearInterval(KF.timer);
+ KF.timer=setInterval(()=>{const t=(performance.now()-KF.t0)/1000,s=path.at(t),P=G.pose,Kp=2.5,r=[0,1,2].map(i=>s.v[i]+Kp*(s.p[i]-[P.yaw,P.pitch,P.roll][i]));
+  G.manualUntil=0;setRate(r[0],r[1],r[2]);KF.prog=t/path.dur;drawTL();
+  if(t>=path.dur+.35){clearInterval(KF.timer);stopGimbal();done&&done()}},40)}
+function goTo(k,sec){const P=G.pose,d=Math.max(Math.abs(k.yaw-P.yaw),Math.abs(k.pitch-P.pitch),Math.abs(k.roll-P.roll));
+ const T=sec||Math.max(1.2,d/35);KF.playing=true;runPath(makePath([{t:0,v:[P.yaw,P.pitch,P.roll]},{t:T,v:[k.yaw,k.pitch,k.roll]}],'ease'),()=>{KF.playing=false;paint()})}
+function playKF(){if(KF.list.length<2){toast('Add at least 2 keyframes');return}stopTrack();const first=KF.list[0];
+ const go=()=>{runPath(buildPath(),()=>{if(KF.loop&&KF.playing)go();else{KF.playing=false;paint();renderKF()}})};
+ KF.playing=true;paint();const P=G.pose;
+ if(Math.max(Math.abs(first.yaw-P.yaw),Math.abs(first.pitch-P.pitch))>1){toast('Moving to start…');runPath(makePath([{t:0,v:[P.yaw,P.pitch,P.roll]},{t:Math.max(1.2,Math.hypot(first.yaw-P.yaw,first.pitch-P.pitch)/35),v:[first.yaw,first.pitch,first.roll]}],'ease'),go)}else go()}
+function stopKF(){KF.playing=false;clearInterval(KF.timer);stopGimbal();paint()}
+function drawTL(){const c=$('#tl');if(!c)return;const w=c.width=c.clientWidth*2,h=c.height=140,x=c.getContext('2d');x.clearRect(0,0,w,h);
+ if(KF.list.length<2){x.fillStyle='#71717a';x.font='24px -apple-system,system-ui,sans-serif';x.fillText('Aim the gimbal, then tap Add keyframe',20,80);return}
+ const path=buildPath(),N=120;x.lineWidth=3;
+ [[0,'#ff8a3d'],[1,'#a1a1aa']].forEach(([a,col])=>{const vals=[];for(let i=0;i<=N;i++)vals.push(path.at(path.dur*i/N).p[a]);const mn=Math.min(...vals),mx=Math.max(...vals,mn+1);
+  x.strokeStyle=col;x.beginPath();vals.forEach((v,i)=>{const X=i/N*w,Y=h-12-(v-mn)/(mx-mn)*(h-24);i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke()});
+ let t=0;x.fillStyle='#fff';KF.list.forEach((k,i)=>{if(i)t+=Math.max(.2,k.dur||1);x.beginPath();x.arc(t/path.dur*w,h/2,7,0,7);x.fill()});
+ if(KF.playing&&KF.path===path||KF.playing){x.fillStyle='#fff';x.fillRect(clamp(KF.prog||0,0,1)*w-1,0,3,h)}}
+function renderKF(){const l=$('#kfl');if(!l)return;l.innerHTML='';
+ KF.list.forEach((k,i)=>{const d=document.createElement('div');d.className='kf';
+  d.innerHTML=`<b>${i+1}</b><small>Pan ${k.yaw.toFixed(0)}°  Tilt ${k.pitch.toFixed(0)}°</small>${i?`<input type="number" min=".2" step=".5" value="${k.dur}" aria-label="Seconds from previous keyframe">`:'<small style="text-align:center">Start</small>'}<span><button class="icon" data-g aria-label="Go to keyframe">${IC('go')}</button><button class="icon ghost" data-d aria-label="Delete keyframe">${IC('x')}</button></span>`;
+  const inp=d.querySelector('input');if(inp)inp.onchange=()=>{k.dur=+inp.value||1;saveKF();drawTL()};
+  d.querySelector('[data-g]').onclick=()=>goTo(k);d.querySelector('[data-d]').onclick=()=>{KF.list.splice(i,1);if(KF.list.length)KF.list[0].dur=0;saveKF();renderKF()};l.appendChild(d)});drawTL();
+ const tot=KF.list.slice(1).reduce((s,k)=>s+(k.dur||1),0);const e=$('#kfTot');if(e)e.textContent=KF.list.length?`${KF.list.length} keyframes · ${tot.toFixed(1)} s total · durations in seconds`:'No keyframes yet'}
+
+/* ---------- Joystick + manual control ---------- */
+function bindJoy(){const j=$('#joy'),k=$('#knob');let act=false,v={x:0,y:0},iv=null;
+ const upd=e=>{const r=j.getBoundingClientRect(),R=r.width/2;let x=(e.clientX-r.left-R)/R,y=(e.clientY-r.top-R)/R;const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}v={x,y};
+  k.style.left=(R+x*R*.62-k.offsetWidth/2)+'px';k.style.top=(R+y*R*.62-k.offsetHeight/2)+'px'};
+ const curve=a=>Math.sign(a)*Math.pow(Math.abs(a),1.8);
+ const push=()=>{G.manualUntil=performance.now()+900;KF.playing&&stopKF();setRate(curve(v.x)*cfg.maxSpeed,-curve(v.y)*cfg.maxSpeed)};
+ j.onpointerdown=e=>{act=true;j.setPointerCapture(e.pointerId);upd(e);push();iv=setInterval(push,60)};
+ j.onpointermove=e=>{if(act)upd(e)};
+ const end=()=>{if(!act)return;act=false;clearInterval(iv);v={x:0,y:0};k.style.left=k.style.top='';stopGimbal()};
+ j.onpointerup=j.onpointercancel=end}
+const keys=new Set();
+addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const k=e.key.toLowerCase();
+ if(k===' '){e.preventDefault();panic();return}if(k==='k'){addKF();return}if(k==='r'){camRecToggle();return}
+ if('wasd'.includes(k)||k.startsWith('arrow')){e.preventDefault();keys.add(k)}});
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+setInterval(()=>{if(!keys.size)return;const h=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),vv=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
+ G.manualUntil=performance.now()+900;setRate(h*cfg.maxSpeed*.5,vv*cfg.maxSpeed*.5)},60);
+function panic(){KF.playing=false;clearInterval(KF.timer);stopTrack();stopGimbal();G.raw=null;paint();toast('Stopped')}
+$('#estop').onclick=panic;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)panic()});
+addEventListener('blur',()=>{keys.clear();stopGimbal()});
+/* ---------- Tabs ---------- */
+$('#t1').innerHTML=`<div class="card"><h3>Manual control</h3><p class="sub">Drag the stick to pan and tilt. Release to stop.</p><div id="joy"><div id="knob"></div></div>
+<div class="fld"><label>Max speed <b><span id="msv"></span>°/s</b></label><input type="range" id="ms" min="5" max="180"></div>
+<div class="row"><button id="bHome">${IC('home')}Return to start</button><button id="bZero">${IC('pin')}Set start here</button></div></div>
+<div class="sec">Good to know</div><div class="card"><p class="sub" style="margin:0">The RS3 doesn't report its position, so GIMBY estimates it from your moves. Tap Set start here after aiming. On a keyboard: arrows or WASD move, Space stops, K adds a keyframe, R records.</p></div>`;
+$('#t2').innerHTML=`<div class="card"><h3>Subject tracking</h3><p class="sub">Tap a person or drag a box around anything in the picture. Track me locks onto the largest person in view.</p>
+<div class="row"><button class="pri lg" id="bTrackMe">${IC('person')}Track me</button></div>
+<div class="row"><button id="bTrackC">${IC('center')}Track center</button><button id="bTrackX">${IC('stop')}Stop</button></div>
+<div class="status" id="trSt"><i></i><span>Idle</span></div></div>
+<div class="sec">Framing</div><div class="card" style="padding-top:2px">
+<div class="fld"><label>Keep subject at</label><select id="tp"><option value="0.5,0.5">Center</option><option value="0.333,0.4">Left third</option><option value="0.667,0.4">Right third</option></select></div>
+<div class="fld"><label>Tracking camera lens</label><select id="fovP"><option value="">Custom</option><option value="70">Phone back camera, 1x</option><option value="105">Phone ultra-wide, 0.5x</option><option value="78">Phone front camera</option><option value="75">Computer window, ZV-E1 at 28mm</option></select></div>
+<div class="fld"><label>Field of view <b><span id="v6"></span>°</b></label><input type="range" id="hf" min="20" max="120"></div></div>
+<div class="sec">Feel</div><div class="card" style="padding-top:2px">
+<div class="fld"><label>Response <b id="v1"></b></label><input type="range" id="kp" min="5" max="60"></div>
+<div class="fld"><label>Smoothness <b id="v2"></b></label><input type="range" id="kd" min="0" max="100"></div>
+<div class="fld"><label>Max tracking speed <b><span id="v3"></span>°/s</b></label><input type="range" id="tm" min="10" max="120"></div>
+<div class="fld"><label>Dead zone <b><span id="v4"></span>%</b></label><input type="range" id="dz" min="0" max="12"></div>
+<div class="fld"><label>Lead (raise if it lags) <b><span id="v5"></span> ms</b></label><input type="range" id="ld" min="0" max="400"></div>
+<label class="sw" style="margin-top:12px"><span>AI person detection<br><small style="color:var(--dim)">Loads once, needs internet</small></span><input type="checkbox" id="ai"></label><div id="aiSt" class="sub"></div></div>`;
+$('#t3').innerHTML=`<div class="card"><h3>Keyframe moves</h3><p class="sub">Aim the gimbal, add a keyframe, repeat. Play runs a smooth move through them.</p>
+<div class="row"><button class="pri lg" id="bKF">${IC('plus')}Add keyframe</button></div>
+<canvas id="tl"></canvas><div id="kfTot" class="sub" style="margin-top:8px"></div><div id="kfl"></div>
+<div class="row"><button id="bPlay" class="lg">${IC('play')}Play</button><button id="bStopKF" class="lg">${IC('stop')}Stop</button></div></div>
+<div class="sec">Playback</div><div class="card" style="padding-top:2px">
+<div class="fld"><label>Motion</label><select id="kmode"><option value="flow">Smooth through every key</option><option value="ease">Ease in and out at each key</option></select></div>
+<label class="sw" style="margin-top:8px"><span>Loop</span><input type="checkbox" id="kloop"></label>
+<div class="row"><button id="bKClr" class="ghost">${IC('trash')}Clear all keyframes</button></div></div>`;
+$('#t4').innerHTML=`<div class="card"><h3>ZV-E1 remote</h3><p class="sub">Over Bluetooth. On the camera: Network, Bluetooth Rmt Ctrl, On.</p>
+<div class="row"><button class="pri lg" id="bRec">${IC('rec')}Record</button></div>
+<div class="row"><button id="bPhoto">${IC('shutter')}Photo</button><button id="bAF">${IC('focus')}AF-ON</button></div>
+<div class="row"><button id="bCamC" class="ghost">${IC('bt')}Pair camera</button></div></div>
+<div class="sec">Live view</div><div class="card"><h3>Phone camera</h3><p class="sub">Clip your phone to the ZV-E1 shoe mount so it moves with the camera. Use the back camera facing the same way as the lens, or the front camera with the screen facing you to watch the tracking box.</p>
+<div class="fld"><label>Camera</label><select id="camSel"></select></div>
+<div class="fld"><label>Quality</label><select id="resSel"><option value="720">720p, fastest tracking</option><option value="1080">1080p</option></select></div>
+<div class="row"><button id="bVid" class="pri lg">${IC('phone')}Start phone camera</button></div></div>
+<div class="card" id="scrCard"><h3>Computer window</h3><p class="sub">On a computer, open Sony's PC remote viewer over Wi-Fi and share just that window.</p><div class="row"><button id="bScr">${IC('window')}Capture a window</button></div></div>`;
+$('#t5').innerHTML=`<div class="card"><h3>Setup</h3><p class="sub">Pair your gear and run the one-time checks.</p>
+<div class="row"><button class="pri lg" id="bGuide">${IC('link')}Connection guide</button></div>
+<div class="row"><button id="bAxis">${IC('axes')}Check directions</button><button id="bCal">${IC('gauge')}Check speed</button></div>
+<label class="sw" style="margin-top:10px"><span>Show all Bluetooth devices when pairing</span><input type="checkbox" id="allBt"></label></div>
+<div class="sec">Advanced</div><div class="card" style="padding-top:2px">
+<div class="fld"><label>Wire units per °/s</label><input type="number" id="pScale" inputmode="decimal"></div>
+<div class="row" style="margin-top:14px"><div><div class="lab">Control byte</div><input type="number" id="pCtrl"></div><div><div class="lab">Command type</div><input type="number" id="pType"></div></div>
+<div class="fld"><label>Raw frame (cmdset cmdid payload, hex)</label><div class="row" style="margin:0"><input id="pRaw" placeholder="04 0c 00 00 00 00 00 00 00" style="flex:3"><button id="pSend">Send</button></div></div>
+<div id="log"></div><div class="row"><button id="bReset" class="ghost">Reset all settings</button></div></div>`;
+$$('nav button').forEach(b=>b.onclick=()=>{$$('nav button').forEach(x=>x.classList.remove('act'));$$('.tab').forEach(x=>x.classList.remove('act'));b.classList.add('act');$('#'+b.dataset.t).classList.add('act');if(b.dataset.t==='t3')renderKF()});
+function bindSlider(id,key,f=1,lab,fmt=v=>v){const e=$('#'+id),l=$('#'+lab);const sh=()=>{if(l)l.textContent=fmt(cfg[key]*f)};e.value=cfg[key]*f;sh();e.oninput=()=>{cfg[key]=e.value/f;saveCfg();sh()}}
+bindSlider('ms','maxSpeed',1,'msv');bindSlider('kp','kp',10,'v1',v=>v.toFixed(0));bindSlider('kd','kd',100,'v2',v=>v.toFixed(0));bindSlider('tm','trackMax',1,'v3');
+cfg.trackMax=cfg.trackMax||60;$('#tm').value=cfg.trackMax;$('#v3').textContent=cfg.trackMax;bindSlider('dz','dead',100,'v4');bindSlider('ld','lead',1,'v5');bindSlider('hf','hFov',1,'v6');
+$('#tp').value=cfg.tx+','+cfg.ty;$('#tp').onchange=e=>{[cfg.tx,cfg.ty]=e.target.value.split(',').map(Number);saveCfg()};
+$('#ai').checked=cfg.ai;$('#ai').onchange=e=>{cfg.ai=e.target.checked;saveCfg();if(cfg.ai)loadAI();paint()};
+$('#kmode').value=KF.mode;$('#kmode').onchange=e=>{KF.mode=e.target.value;drawTL()};$('#kloop').onchange=e=>KF.loop=e.target.checked;
+$('#bKF').onclick=addKF;$('#bPlay').onclick=playKF;$('#bStopKF').onclick=stopKF;$('#bKClr').onclick=()=>{KF.list=[];saveKF();renderKF()};
+$('#bHome').onclick=()=>{stopTrack();goTo({yaw:0,pitch:0,roll:0})};$('#bZero').onclick=()=>{G.pose={yaw:0,pitch:0,roll:0};toast('Start position set')};
+$('#bTrackC').onclick=()=>selectAtPoint(.5,.5);$('#bTrackMe').onclick=$('#trackMe').onclick=trackMe;
+$('#fovP').value=[...$('#fovP').options].some(o=>o.value==String(cfg.hFov))?String(cfg.hFov):'';$('#fovP').onchange=e=>{if(!e.target.value)return;cfg.hFov=+e.target.value;saveCfg();$('#hf').value=cfg.hFov;$('#v6').textContent=cfg.hFov};
+$('#hf').addEventListener('input',()=>{$('#fovP').value=''});$('#bTrackX').onclick=stopTrack;
+$('#bRec').onclick=()=>camRecToggle();$('#bPhoto').onclick=()=>camPhoto();$('#bAF').onclick=()=>camAF();
+$('#pScale').value=cfg.scale;$('#pCtrl').value=cfg.ctrl;$('#pType').value=cfg.cmdType;
+$('#pScale').onchange=e=>{cfg.scale=+e.target.value||10;saveCfg()};$('#pCtrl').onchange=e=>{cfg.ctrl=+e.target.value;saveCfg()};$('#pType').onchange=e=>{cfg.cmdType=+e.target.value;saveCfg()};
+$('#pSend').onclick=async()=>{try{const b=$('#pRaw').value.trim().split(/\s+/).map(x=>parseInt(x,16));const f=buildFrame(b[0],b[1],new Uint8Array(b.slice(2)));log('TX '+hex(f));await G.tr.write(f)}catch(e){log('raw: '+e.message)}};
+$('#bReset').onclick=()=>{localStorage.removeItem('gimby.cfg');location.reload()};
+bindJoy();renderKF();
+
+/* ---------- Status painting ---------- */
+function paint(){const set=(id,ok,txt)=>{const e=$(id);e.classList.toggle('ok',!!ok);e.querySelector('span').textContent=txt};
+ set('#cG',G.connected,G.connected?(G.demo?'Demo gimbal':G.name):'Gimbal');set('#cC',CAM.connected,'Camera');set('#cV',V.ok,'Live view');
+ set('#cT',TR.on&&TR.state==='tracking',TR.on?(TR.state==='lost'?'Searching':'Tracking'):'Tracking');
+ $('#rec').style.display=CAM.rec?'flex':'none';$('#trackMe').style.display=V.ok&&!TR.on?'flex':'none';
+ const br=$('#bRec');br.classList.toggle('on',CAM.rec);br.lastChild.textContent=CAM.rec?'Stop recording':'Record';$('#bPlay').classList.toggle('on',KF.playing);
+ const a=$('#aiSt');if(a)a.textContent={off:'',loading:'Loading detection model',ready:'Person detection ready',failed:'Detection unavailable. Color tracking still works.'}[TR.aiState]||'';
+ const t=$('#trSt');if(t){t.className='status'+(TR.on?(TR.state==='lost'?' bad':' ok'):'');t.querySelector('span').textContent=TR.on?(TR.state==='lost'?'Subject lost, searching':'Tracking, confidence '+Math.round(clamp(TR.score||1,0,1)*100)+'%'):'Idle. Start live view, then pick a subject.'}}
+['#cG','#cC','#cV'].forEach(id=>$(id).onclick=openGuide);
+
+/* ---------- Overlay, selection, main loop ---------- */
+let drag=null,lastT=0;
+function selectAtPoint(x,y){if(!V.ok){toast('Start live view first');return}computeBins();loadAI();
+ const p=personAt(x,y);if(p){selectBox({...p},true);toast('Tracking person');return}
+ const w=.12,h=w*(vid.videoWidth/vid.videoHeight||1.78)*.9;selectBox({x:x-w/2,y:y-h/2,w,h},false);toast('Tracking subject')}
+const norm=e=>{const r=ov.getBoundingClientRect();return{x:clamp((e.clientX-r.left)/r.width,0,1),y:clamp((e.clientY-r.top)/r.height,0,1)}};
+ov.onpointerdown=e=>{ov.setPointerCapture(e.pointerId);drag={a:norm(e),b:norm(e)}};
+ov.onpointermove=e=>{if(drag)drag.b=norm(e)};
+ov.onpointerup=e=>{if(!drag)return;const a=drag.a,b=drag.b;drag=null;const w=Math.abs(b.x-a.x),h=Math.abs(b.y-a.y);
+ if(w<.02&&h<.02)selectAtPoint(a.x,a.y);else{const bx={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w,h};const p=personAt(bx.x+w/2,bx.y+h/2);selectBox(bx,!!p&&iou(p,bx)>.3);loadAI()}};
+function draw(){const dpr=devicePixelRatio||1,W=ov.clientWidth,H=ov.clientHeight;if(ov.width!==W*dpr||ov.height!==H*dpr){ov.width=W*dpr;ov.height=H*dpr}
+ octx.setTransform(dpr,0,0,dpr,0,0);octx.clearRect(0,0,W,H);octx.lineWidth=2;
+ octx.strokeStyle='rgba(255,255,255,.4)';octx.lineWidth=1.5;octx.beginPath();octx.moveTo(cfg.tx*W-12,cfg.ty*H);octx.lineTo(cfg.tx*W+12,cfg.ty*H);octx.moveTo(cfg.tx*W,cfg.ty*H-12);octx.lineTo(cfg.tx*W,cfg.ty*H+12);octx.stroke();
+ if(TR.aiReady&&!TR.on){octx.strokeStyle='rgba(255,255,255,.35)';octx.setLineDash([4,4]);TR.dets.forEach(d=>octx.strokeRect(d.x*W,d.y*H,d.w*W,d.h*H));octx.setLineDash([])}
+ if(TR.on&&TR.box){const b=TR.box;octx.strokeStyle=TR.state==='lost'?'#f2495c':'#ff8a3d';octx.lineWidth=2.5;const X=b.x*W,Y=b.y*H,BW=b.w*W,BH=b.h*H,c=Math.min(18,BW/3,BH/3);octx.globalAlpha=.25;octx.strokeRect(X,Y,BW,BH);octx.globalAlpha=1;octx.lineWidth=3.5;octx.lineCap='round';octx.beginPath();[[X,Y,1,1],[X+BW,Y,-1,1],[X,Y+BH,1,-1],[X+BW,Y+BH,-1,-1]].forEach(([x,y,sx,sy])=>{octx.moveTo(x,y+sy*c);octx.lineTo(x,y);octx.lineTo(x+sx*c,y)});octx.stroke();
+  octx.fillStyle=octx.strokeStyle;octx.beginPath();octx.arc((b.x+b.w/2)*W,(b.y+(TR.isPerson?.38:.5)*b.h)*H,3.5,0,7);octx.fill()}
+ if(drag){octx.strokeStyle='#fff';octx.setLineDash([6,4]);octx.strokeRect(Math.min(drag.a.x,drag.b.x)*W,Math.min(drag.a.y,drag.b.y)*H,Math.abs(drag.b.x-drag.a.x)*W,Math.abs(drag.b.y-drag.a.y)*H);octx.setLineDash([])}}
+let hudT=0;
+function loop(now){requestAnimationFrame(loop);draw();
+ if(V.ok&&TR.on&&TR.box&&now-lastT>=25){lastT=now;trackStep(now)}
+ else if(V.ok&&TR.aiReady&&cfg.ai&&!TR.on&&now-TR.aiAt>450){TR.aiAt=now;detect()}
+ if(now-hudT>100){hudT=now;$('#hud').textContent=poseTxt()+(G.connected?'':'  ·  gimbal offline')}}
+requestAnimationFrame(loop);setInterval(paint,500);
+
+/* ---------- Connection guide & wizards ---------- */
+const modal=$('#modal'),mbox=$('#mbox');
+const closeM=()=>modal.style.display='none';modal.onclick=e=>{if(e.target===modal)closeM()};
+function showM(html){mbox.innerHTML=html+'<div class="row" style="margin-top:18px"><button id="mClose" class="ghost">Done</button></div>';modal.style.display='flex';$('#mClose').onclick=closeM}
+function openGuide(){
+ const step=(n,t,d,id,btn)=>`<div class="step"><span class="n">${n}</span><div style="flex:1"><b>${t}</b><p class="sub">${d}</p><div class="row"><button class="pri" id="${id}">${btn}</button><span class="st" id="${id}s"></span></div></div></div>`;
+ showM(`<h2>Connect GIMBY</h2><p class="sub" style="margin-bottom:12px">Close the DJI Ronin app first. The gimbal talks to one app at a time.</p>`+
+ step(1,'RS3 gimbal','Power on, wake it from sleep and make sure Bluetooth is on.','gG',IC('bt')+'Pair RS3')+
+ step(2,'ZV-E1 camera','On the camera: Network, Bluetooth Rmt Ctrl, On. This enables record, photo and AF.','gC',IC('bt')+'Pair ZV-E1')+
+ step(3,'Phone camera','Clip the phone to the ZV-E1 shoe mount facing your subject. No cable needed.','gV',IC('phone')+'Start camera')+
+ `<div class="row"><button id="gD" class="ghost">${IC('spark')}Try demo mode instead</button></div>`);
+ const run=(id,fn)=>$('#'+id).onclick=async()=>{const s=$('#'+id+'s');s.className='st';s.textContent='Connecting';try{const r=await fn();s.className='st ok';s.innerHTML=IC('check')+(r||'Connected')}catch(e){if(e.name==='NotFoundError'){s.textContent='Cancelled'}else{s.className='st bad';s.innerHTML=IC('alert')+e.message}log(e.message)}};
+ run('gG',async()=>{const n=await connectGimbal($('#allBt').checked);if(!cfg.mapDone)setTimeout(openAxis,700);return n});
+ run('gC',async()=>{await connectCamera($('#allBt').checked);return CAM.dev.name});
+ run('gV',()=>startCam());
+ $('#gD').onclick=async()=>{demoGimbal();await demoVideo();closeM()}}
+$('#bVid').onclick=async()=>{try{V.res=$('#resSel').value;await startCam($('#camSel').value)}catch(e){toast(e.message);log(e.message)}};
+$('#camSel').onchange=()=>{if(V.ok&&!V.screen)$('#bVid').click()};
+$('#bScr').onclick=async()=>{try{await startScreen()}catch(e){if(e.name!=='NotAllowedError')toast(e.message);log(e.message)}};
+$('#bCamC').onclick=async()=>{try{await connectCamera($('#allBt').checked)}catch(e){if(e.name!=='NotFoundError')toast(e.message)}};
+$('#bGuide').onclick=$('#bStart').onclick=openGuide;$('#bSetup').onclick=openGuide;
+$('#bDemo').onclick=async()=>{demoGimbal();await demoVideo()};
+function openAxis(){const M=cfg.map.map(m=>m.a+(m.s>0?'+':'-'));
+ const opts=[['yaw',1,'Panned right'],['yaw',-1,'Panned left'],['pitch',1,'Tilted up'],['pitch',-1,'Tilted down'],['roll',1,'Rolled clockwise'],['roll',-1,'Rolled counter-clockwise']];
+ showM(`<h2>Check directions</h2><p class="sub" style="margin-bottom:12px">Keep the gimbal clear. Tap Test on each row for a short, gentle nudge, then choose what moved. You only need to do this once.</p>`+
+ [0,1,2].map(i=>`<div class="step"><span class="n">${i+1}</span><div class="row" style="margin:0;flex:1"><button data-ax="${i}" style="flex:0 0 auto">Test</button><select data-s="${i}"><option value="">What moved?</option>${opts.map((o,k)=>`<option value="${k}">${o[2]}</option>`).join('')}<option value="x">Nothing moved</option></select></div></div>`).join('')+
+ `<div class="row"><button class="pri lg" id="axSave">Save directions</button></div><p id="axMsg" class="sub" style="margin-top:8px"></p>`);
+ $$('[data-ax]').forEach(b=>b.onclick=()=>{if(!G.connected){$('#axMsg').textContent='Connect the gimbal first.';return}const i=+b.dataset.ax,r=[0,0,0];r[i]=25;G.raw=r;G.rawUntil=performance.now()+700;setTimeout(()=>{G.raw=[0,0,0];G.rawUntil=performance.now()+300},700)});
+ $('#axSave').onclick=()=>{const sel=$$('[data-s]').map(s=>s.value);if(sel.some(v=>v===''||v==='x')){$('#axMsg').textContent='Answer all three (if nothing moved, the control byte or units may need changing in Advanced).';return}
+  const m=sel.map(v=>({a:opts[v][0],s:opts[v][1]}));if(new Set(m.map(x=>x.a)).size<3){$('#axMsg').textContent='Each test should move a different axis.';return}
+  cfg.map=m;cfg.mapDone=true;saveCfg();closeM();toast('Directions saved')}}
+$('#bAxis').onclick=openAxis;
+$('#bCal').onclick=()=>{if(!G.connected){toast('Connect the gimbal first');return}
+ showM(`<h2>Check speed</h2><p class="sub">The gimbal pans at 20°/s for 3 seconds, which should be 60°. Note where it starts, run the test, then enter the angle it actually turned. This keeps keyframe moves accurate.</p><div class="row"><button class="pri" id="cRun">${IC('play')}Run test</button></div><div class="row"><input id="cDeg" type="number" inputmode="decimal" placeholder="Degrees turned" style="flex:2"><button id="cSave">Save</button></div>`);
+ $('#cRun').onclick=()=>{G.pose.yaw=0;let n=0;const iv=setInterval(()=>{setRate(20,0);if(++n>=60){clearInterval(iv);stopGimbal()}},50)};
+ $('#cSave').onclick=()=>{const d=+$('#cDeg').value;if(d>5&&d<400){cfg.cal=d/60;saveCfg();closeM();toast('Speed calibrated, factor '+cfg.cal.toFixed(2))}}};
+if(MOBILE||!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia))$('#scrCard').style.display='none';
+fillCams();fitWrap();
+window.addEventListener('error',e=>log('ERR '+e.message));
+window.addEventListener('unhandledrejection',e=>log('ERR '+(e.reason&&e.reason.message||e.reason)));
+paint();
+</script></body></html>
