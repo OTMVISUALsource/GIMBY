@@ -71,9 +71,9 @@ nav button.act{color:var(--tx);background:var(--s3)}nav button.act svg{color:var
 #joy::before,#joy::after{content:"";position:absolute;background:var(--line2)}#joy::before{left:50%;top:14px;bottom:14px;width:1px}#joy::after{top:50%;left:14px;right:14px;height:1px}
 #knob{position:absolute;z-index:1;width:68px;height:68px;border-radius:50%;left:65px;top:65px;background:linear-gradient(180deg,#fafafa,#d4d4d8);box-shadow:0 6px 20px #000a,inset 0 -2px 0 #0002}
 #kfl{display:flex;flex-direction:column;gap:6px;margin-top:10px}
-.kf{display:grid;grid-template-columns:28px 1fr 84px auto;gap:8px;align-items:center;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 10px}
+.kf{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:8px;align-items:center;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 10px}
 .kf b{width:24px;height:24px;border-radius:7px;background:var(--acc-soft);color:var(--acc);display:grid;place-items:center;font-size:12px}
-.kf small{color:var(--mut);font-variant-numeric:tabular-nums}.kf input{min-height:36px;padding:0 8px;font-size:13px}
+.kf small{color:var(--mut);font-variant-numeric:tabular-nums}.kf input{min-height:36px;padding:0 8px;font-size:13px;width:72px}.kf>span:empty{display:none}
 .kf span{display:flex;gap:4px}
 #tl{width:100%;height:72px;background:var(--s1);border:1px solid var(--line);border-radius:12px;margin-top:12px;display:block}
 #log{font:11px/1.5 ui-monospace,Menlo,monospace;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:10px;height:140px;overflow:auto;white-space:pre-wrap;color:var(--mut);margin-top:10px}
@@ -123,11 +123,13 @@ nav button.act{color:var(--tx);background:var(--s3)}nav button.act svg{color:var
 "use strict";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const DEF={scale:10,ctrl:1,cmdType:3,cal:1,maxSpeed:90,
+const DEF={v:3,proto:'speed',scale:10,ctrl:0x80,cmdType:0x40,stickMode:0x80,cal:1,maxSpeed:90,
  map:[{a:'yaw',s:1},{a:'roll',s:1},{a:'pitch',s:1}],mapDone:false,
  kp:2.2,kd:.35,dead:.03,lead:120,tx:.5,ty:.5,ai:true,camSel:'environment',hFov:70};
 let cfg=Object.assign({},DEF);
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('gimby.cfg')||'{}'))}catch(e){}
+if((cfg.v||0)<3){ // older builds sent control byte 1, which the RS3 ignores
+ Object.assign(cfg,{v:3,proto:'speed',ctrl:0x80,cmdType:0x40,stickMode:0x80,map:DEF.map.map(m=>({...m})),mapDone:false});try{localStorage.setItem('gimby.cfg',JSON.stringify(cfg))}catch(e){}}
 const saveCfg=()=>{try{localStorage.setItem('gimby.cfg',JSON.stringify(cfg))}catch(e){}};
 const logEl=()=>$('#log');
 function log(m){const e=logEl();if(!e)return;e.textContent+=m+'\n';if(e.textContent.length>6000)e.textContent=e.textContent.slice(-4000);e.scrollTop=1e9}
@@ -135,7 +137,9 @@ let toastT=0;function toast(m){const t=$('#toast');if(!t)return;t.textContent=m;
 const IC=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
 const hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join(' ');
 
-/* ---------- DUML framing (RS3 BLE) ---------- */
+/* ---------- DUML framing (RS3 BLE) ----------
+ Verified against open-source RS3 work: service fff0, write fff5 (no response), notify fff4,
+ CRC8 seed 0x77 / CRC16 seed 0x3692 (reflected), speed command 04/0C with control byte 0x80. */
 function crc8(b){let c=0x77;for(const x of b){c^=x;for(let i=0;i<8;i++)c=c&1?(c>>>1)^0x8C:c>>>1}return c&255}
 function crc16(b){let c=0x3692;for(const x of b){c^=x;for(let i=0;i<8;i++)c=c&1?(c>>>1)^0x8408:c>>>1}return c&0xFFFF}
 let seq=0x100;
@@ -145,32 +149,54 @@ function buildFrame(set,id,payload,o={}){
  f[0]=0x55;f[1]=len&255;f[2]=((len>>8)&3)|(1<<2);f[3]=crc8(f.subarray(0,3));
  f[4]=o.src??2;f[5]=o.dst??4;f[6]=seq&255;f[7]=seq>>8;f[8]=type;f[9]=set;f[10]=id;
  f.set(payload,11);const c=crc16(f.subarray(0,len-2));f[len-2]=c&255;f[len-1]=c>>8;return f}
-function speedFrame(slots){ // slots = deg/s for wire slot 0,1,2
+// Protocol variants. "speed" is the documented RS3 rate command; "stick" mimics the Ronin app joystick.
+const PROTOS={
+ speed:{label:'Speed command, control 0x80',cmdType:0x40,map:[{a:'yaw',s:1},{a:'roll',s:1},{a:'pitch',s:1}]},
+ speedAck:{label:'Speed command, with reply',cmdType:0x03,map:[{a:'yaw',s:1},{a:'roll',s:1},{a:'pitch',s:1}]},
+ stick:{label:'Ronin app joystick',cmdType:0x40,map:[{a:'pitch',s:1},{a:'roll',s:1},{a:'yaw',s:1}]}};
+function speedFrame(slots){ // slots = deg/s for wire slot 0,1,2 (0.1 deg/s units)
  const p=new Uint8Array(7),dv=new DataView(p.buffer);
  for(let i=0;i<3;i++)dv.setInt16(i*2,clamp(Math.round(slots[i]*cfg.scale),-3600,3600),true);
  p[6]=cfg.ctrl;return buildFrame(0x04,0x0C,p)}
+function stickFrame(slots){ // joystick counts: centre 1024, full throw +/-660
+ const p=new Uint8Array(9),dv=new DataView(p.buffer),m=cfg.maxSpeed||90;
+ for(let i=0;i<3;i++)dv.setUint16(i*2,clamp(Math.round(1024+slots[i]/m*660),364,1684),true);
+ p[6]=cfg.stickMode;p[7]=0;p[8]=0x02;return buildFrame(0x04,0x01,p)}
+const motionFrame=slots=>cfg.proto==='stick'?stickFrame(slots):speedFrame(slots);
 function parseFrame(f){if(f[0]!==0x55||f.length<13)return null;const len=f[1]|((f[2]&3)<<8);
  return{len,okLen:len===f.length,crc8ok:crc8(f.subarray(0,3))===f[3],crc16ok:crc16(f.subarray(0,len-2))===(f[len-2]|f[len-1]<<8),set:f[9],id:f[10],payload:f.slice(11,len-2)}}
+const rxBuf={b:new Uint8Array(0)};
+function onGimbalBytes(chunk){ // notifications can split or join frames: reassemble
+ const nb=new Uint8Array(rxBuf.b.length+chunk.length);nb.set(rxBuf.b);nb.set(chunk,rxBuf.b.length);let b=nb;
+ while(b.length>=4){const i=b.indexOf(0x55);if(i<0){b=new Uint8Array(0);break}if(i>0)b=b.slice(i);if(b.length<4)break;
+  if(crc8(b.subarray(0,3))!==b[3]){b=b.slice(1);continue}const len=b[1]|((b[2]&3)<<8);if(len<13){b=b.slice(1);continue}if(b.length<len)break;
+  const fr=parseFrame(b.slice(0,len));b=b.slice(len);if(fr&&fr.crc16ok)gimbalFrame(fr)}
+ rxBuf.b=b}
+function gimbalFrame(fr){G.rx++;G.lastRx=performance.now();
+ if(fr.set===0x00&&fr.id===0x01&&fr.payload.length>2){const txt=String.fromCharCode(...fr.payload.filter(x=>x>=32&&x<127));if(txt.trim()&&!G.model){G.model=txt.trim().slice(0,32);log('Gimbal answered: '+G.model);paint()}}
+ if(G.logRx)log('RX '+fr.set.toString(16)+'/'+fr.id.toString(16)+' '+hex(fr.payload))}
 
 /* ---------- Gimbal state + sender loop ---------- */
-const G={tr:null,connected:false,name:'',cmd:{yaw:0,pitch:0,roll:0},at:0,pose:{yaw:0,pitch:0,roll:0},busy:false,idleSent:0,tx:0,rx:0,lastT:performance.now()};
-function setRate(yaw,pitch,roll=0){const m=cfg.maxSpeed;G.cmd={yaw:clamp(yaw,-m,m),pitch:clamp(pitch,-m,m),roll:clamp(roll,-m,m)};G.at=performance.now()}
+const G={tr:null,connected:false,name:'',cmd:{yaw:0,pitch:0,roll:0},at:0,pose:{yaw:0,pitch:0,roll:0},busy:false,idleSent:0,tx:0,rx:0,lastRx:0,lastT:performance.now()};
+function setRate(yaw,pitch,roll=0){const m=cfg.maxSpeed*(G.rateBoost||1);G.cmd={yaw:clamp(yaw,-m,m),pitch:clamp(pitch,-m,m),roll:clamp(roll,-m,m)};G.at=performance.now()}
 function stopGimbal(){G.cmd={yaw:0,pitch:0,roll:0};G.at=performance.now();G.idleSent=0}
 function slotValues(c){return cfg.map.map(m=>c[m.a]*m.s)}
 async function tick(){
  const now=performance.now(),dt=Math.min(.2,(now-G.lastT)/1000);G.lastT=now;
  let c=G.cmd;if(now-G.at>400)c={yaw:0,pitch:0,roll:0}; // dead-man: commands expire
- // integrate what we command into the pose estimate (gimbal gives no position feedback)
  if(!G.connected||!G.tr)return;
  const raw=G.raw&&now<G.rawUntil?G.raw:null;
- const k=cfg.cal;if(!raw){G.pose.yaw+=c.yaw*dt*k;G.pose.pitch+=c.pitch*dt*k;G.pose.roll+=c.roll*dt*k}
+ // the RS3 reports no position, so the pose is integrated from what we command
+ const k=cfg.cal;if(!raw){G.pose.yaw+=c.yaw*dt*k;G.pose.pitch+=c.pitch*dt*k;G.pose.roll+=c.roll*dt*k;recSample(c,now)}
  const moving=raw||c.yaw||c.pitch||c.roll;
  if(!moving){if(G.idleSent>=8)return;G.idleSent++}else G.idleSent=0;
  if(G.busy)return; // single-flight: never queue stale frames
  G.busy=true;
- try{const f=speedFrame(raw||slotValues(c));G.tx++;await G.tr.write(f)}catch(e){log('write error: '+e.message)}
+ try{const f=motionFrame(raw||slotValues(c));G.tx++;await G.tr.write(f)}catch(e){log('write error: '+e.message)}
  G.busy=false}
 setInterval(tick,50);
+// heartbeat the Ronin app sends once a second while connected
+setInterval(async()=>{if(!G.connected||!G.tr||G.demo||G.busy)return;G.busy=true;try{await G.tr.write(buildFrame(0x00,0x0E,new Uint8Array([0]),{type:0x80}))}catch(e){}G.busy=false},1000);
 const poseTxt=()=>`PAN ${G.pose.yaw.toFixed(1)}°   TILT ${G.pose.pitch.toFixed(1)}°`;
 
 /* ---------- Transports ---------- */
@@ -179,37 +205,42 @@ const SVC_G=UU('fff0'),CH_TX=UU('fff5'),CH_RX=UU('fff4');
 const SVC_S='8000ff00-ff00-ffff-ffff-ffffffffffff',CH_S1=UU('ff01'),CH_S2=UU('ff02');
 class BleGimbal{
  async connect(dev){this.dev=dev;
-  dev.addEventListener('gattserverdisconnected',()=>this.lost());
+  if(!this.bound){this.bound=true;dev.addEventListener('gattserverdisconnected',()=>this.lost())}
   let err;for(let i=0;i<4;i++){try{
    const s=await dev.gatt.connect();const sv=await s.getPrimaryService(SVC_G);
    this.txc=await sv.getCharacteristic(CH_TX);
    try{const rx=await sv.getCharacteristic(CH_RX);await rx.startNotifications();
-    rx.addEventListener('characteristicvaluechanged',e=>{const b=new Uint8Array(e.target.value.buffer);G.rx++;const p=parseFrame(b);log('RX '+hex(b)+(p?` [crc ${p.crc16ok?'ok':'bad'}]`:''))})}catch(e){log('notify unavailable: '+e.message)}
+    if(this.rx!==rx){this.rx=rx;rx.addEventListener('characteristicvaluechanged',e=>onGimbalBytes(new Uint8Array(e.target.value.buffer.slice(e.target.value.byteOffset,e.target.value.byteOffset+e.target.value.byteLength))))}}catch(e){log('notify unavailable: '+e.message)}
+   try{await this.write(buildFrame(0x00,0x01,new Uint8Array(0),{type:0x40}))}catch(e){} // ask for model/firmware: proves the link
    return}catch(e){err=e;log('connect try '+(i+1)+': '+e.message);await new Promise(r=>setTimeout(r,600))}}
   throw err}
  async write(f){const c=this.txc;if(c.properties.writeWithoutResponse&&c.writeValueWithoutResponse)return c.writeValueWithoutResponse(f);return c.writeValue(f)}
- async lost(){if(this.closing)return;G.connected=false;paint();log('Gimbal link lost – reconnecting…');
+ async lost(){if(this.closing)return;G.connected=false;paint();log('Gimbal link lost, reconnecting');
   for(let i=0;i<6&&!this.closing;i++){try{await this.connect(this.dev);G.connected=true;paint();log('Gimbal reconnected');toast('Gimbal reconnected');return}catch(e){await new Promise(r=>setTimeout(r,1200))}}
   toast('Gimbal disconnected')}
  close(){this.closing=true;try{this.dev.gatt.disconnect()}catch(e){}}}
-class DemoGimbal{async connect(){}async write(f){G.rx++}close(){}}
+class DemoGimbal{async connect(){}async write(f){G.rx++;G.lastRx=performance.now()}close(){}}
 async function connectGimbal(all=false){
  if(!window.isSecureContext)throw new Error('Bluetooth needs a secure page. Open GIMBY from an https:// address.');
- if(!navigator.bluetooth)throw new Error('This browser has no Web Bluetooth. Use Chrome or Edge (Android/Windows/Mac/Linux). On iPhone use the Bluefy browser.');
+ if(!navigator.bluetooth)throw new Error('This browser has no Web Bluetooth. Use Chrome on Android, or the Bluefy browser on iPhone.');
  const o={optionalServices:[SVC_G]};
  if(all)o.acceptAllDevices=true;else o.filters=[{namePrefix:'DJI'},{namePrefix:'RS'},{namePrefix:'Ronin'},{services:[SVC_G]}];
  const dev=await navigator.bluetooth.requestDevice(o);
  const tr=new BleGimbal();await tr.connect(dev);
- if(G.tr)G.tr.close();G.tr=tr;G.connected=true;G.name=dev.name||'Gimbal';paint();log('Gimbal connected: '+G.name);return G.name}
+ if(G.tr)G.tr.close();G.tr=tr;G.connected=true;G.demo=false;G.model='';G.name=dev.name||'Gimbal';paint();log('Gimbal connected: '+G.name);return G.name}
 function demoGimbal(){G.tr=new DemoGimbal();G.connected=true;G.name='Demo gimbal';G.demo=true;paint();log('Demo gimbal on')}
-
+function useProto(key){const P=PROTOS[key];cfg.proto=key==='stick'?'stick':'speed';cfg.protoKey=key;cfg.cmdType=P.cmdType;cfg.ctrl=0x80;cfg.map=P.map.map(m=>({...m}));saveCfg();
+ const a=$('#pType'),b=$('#pCtrl');if(a)a.value=cfg.cmdType;if(b)b.value=cfg.ctrl}
+function nudge(slot,deg=25,ms=700){const r=[0,0,0];r[slot]=deg;G.raw=r;G.rawUntil=performance.now()+ms;setTimeout(()=>{G.raw=[0,0,0];G.rawUntil=performance.now()+300},ms)}
 /* ---------- Sony ZV-E1 Bluetooth remote ---------- */
 const CAM={dev:null,ch:null,connected:false,rec:false,busy:Promise.resolve()};
 async function connectCamera(all=false){
- if(!navigator.bluetooth)throw new Error('No Web Bluetooth in this browser.');
+ if(!window.isSecureContext)throw new Error('Bluetooth needs a secure page. Open GIMBY from an https:// address.');
+ if(!navigator.bluetooth)throw new Error('This browser has no Web Bluetooth. Use Chrome on Android, or Bluefy on iPhone.');
  const o={optionalServices:[SVC_S]};
- if(all)o.acceptAllDevices=true;else o.filters=[{services:[SVC_S]},{namePrefix:'ILCE'},{namePrefix:'ZV'}];
- const dev=await navigator.bluetooth.requestDevice(o);
+ const base=[{services:[SVC_S]},{namePrefix:'ZV'},{namePrefix:'ILCE'},{namePrefix:'Sony'},{namePrefix:'DSC'}];
+ let dev;if(all)o.acceptAllDevices=true;else o.filters=[...base,{manufacturerData:[{companyIdentifier:0x012D}]}];
+ try{dev=await navigator.bluetooth.requestDevice(o)}catch(e){if(e.name==='TypeError'&&!all){o.filters=base;dev=await navigator.bluetooth.requestDevice(o)}else throw e}
  dev.addEventListener('gattserverdisconnected',()=>{CAM.connected=false;paint();setTimeout(()=>camReconnect(),1500)});
  CAM.dev=dev;await camOpen();log('Camera connected: '+dev.name)}
 async function camOpen(){let e;for(let i=0;i<4;i++){try{
@@ -218,10 +249,19 @@ async function camOpen(){let e;for(let i=0;i<4;i++){try{
  CAM.connected=true;paint();return}catch(x){e=x;await new Promise(r=>setTimeout(r,700))}}throw e}
 async function camReconnect(){if(CAM.connected||!CAM.dev)return;try{await camOpen();toast('Camera reconnected')}catch(e){}}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function camSend(bytes){CAM.busy=CAM.busy.then(async()=>{if(!CAM.connected)throw new Error('Camera not connected');await CAM.ch.writeValueWithResponse(new Uint8Array(bytes))}).catch(e=>{toast(e.message);log(e.message)});return CAM.busy}
+function camSend(bytes){CAM.busy=CAM.busy.then(async()=>{if(!CAM.connected)throw new Error('Camera not connected. Tap Pair camera.');await CAM.ch.writeValueWithResponse(new Uint8Array(bytes))}).catch(e=>{toast(camErr(e));log(e.message)});return CAM.busy}
 async function camRecToggle(){await camSend([1,0x0f]);await sleep(120);await camSend([1,0x0e]);CAM.rec=!CAM.rec;paint()}
 async function camPhoto(){await camSend([1,7]);await sleep(350);await camSend([1,9]);await sleep(120);await camSend([1,8]);await sleep(80);await camSend([1,6])}
 async function camAF(){await camSend([1,0x15]);await sleep(500);await camSend([1,0x14])}
+function camHelp(){showM(`<h2>Pair the ZV-E1</h2><p class="sub" style="margin-bottom:6px">The camera only shows up in the list while its pairing screen is open.</p>
+ <div class="step"><span class="n">1</span><div><b>Turn on Bluetooth</b><p class="sub">MENU, Network, Bluetooth, Bluetooth Function: On.</p></div></div>
+ <div class="step"><span class="n">2</span><div><b>Open the pairing screen</b><p class="sub">MENU, Network, Bluetooth, Pairing. Leave this screen open.</p></div></div>
+ <div class="step"><span class="n">3</span><div><b>Pair from GIMBY</b><p class="sub">Tap Pair below, pick ZV-E1 from the list, accept the pairing request on your phone, then press OK on the camera.</p></div></div>
+ <div class="step"><span class="n">4</span><div><b>Turn on the remote</b><p class="sub">MENU, Network, Bluetooth, Bluetooth Rmt Ctrl: On. After the first time, this is all you need.</p></div></div>
+ <p class="sub">Not in the list? Disconnect Sony Creators' App and any other remote (the camera takes one at a time), then turn on Show all Bluetooth devices in Setup and look for ZV-E1.</p>
+ <div class="row"><button class="pri lg" id="chPair">${IC('bt')}Pair ZV-E1</button></div>`);
+ $('#chPair').onclick=async()=>{try{await connectCamera($('#allBt').checked);closeM();toast('Camera connected')}catch(e){if(e.name!=='NotFoundError')toast(camErr(e))}}}
+function camErr(e){const m=e.message||'';return /security|auth|permit|bond|insufficient|not supported/i.test(m)?'Pairing not accepted. Open Pairing on the camera, try again, and press OK on the camera.':m}
 /* ---------- Live view: phone camera (no cable, no app) or desktop window capture ---------- */
 const vid=$('#vid'),ov=$('#ov'),octx=ov.getContext('2d');
 const V={stream:null,ok:false,res:'720'};
@@ -367,35 +407,74 @@ function makePath(pts,mode){ // pts:[{t,v:[y,p,r]}]
    p[i]=(2*s3-3*s2+1)*y0+(s3-2*s2+s)*h*m0+(-2*s3+3*s2)*y1+(s3-s2)*h*m1;
    v[i]=((6*s2-6*s)*y0+(3*s2-4*s+1)*h*m0+(-6*s2+6*s)*y1+(3*s2-2*s)*h*m1)/h}
   return{p,v}}}}
-const KF={list:[],playing:false,loop:false,mode:'flow',timer:null,t0:0,path:null,phase:''};
+/* Moves: set a point, steer with the stick, set the next point. GIMBY records exactly how you moved
+   between points (the stick commands, 20 times a second) and Play repeats that same movement. */
+const KF={list:[],playing:false,loop:false,mode:'rec',speed:1,timer:null,t0:0,path:null,prog:0,total:0};
+const REC={t0:0,samples:[]};
 try{KF.list=JSON.parse(localStorage.getItem('gimby.kf')||'[]')}catch(e){}
-const saveKF=()=>{try{localStorage.setItem('gimby.kf',JSON.stringify(KF.list))}catch(e){}};
-function addKF(){const p=G.pose;KF.list.push({yaw:+p.yaw.toFixed(2),pitch:+p.pitch.toFixed(2),roll:+p.roll.toFixed(2),dur:KF.list.length?3:0});saveKF();renderKF();toast('Keyframe '+KF.list.length+' set')}
-function buildPath(){let t=0;const pts=KF.list.map((k,i)=>{if(i)t+=Math.max(.2,k.dur||1);return{t,v:[k.yaw,k.pitch,k.roll]}});return makePath(pts,KF.mode)}
-function runPath(path,done){KF.path=path;KF.t0=performance.now();KF.playing=true;clearInterval(KF.timer);
+try{const o=JSON.parse(localStorage.getItem('gimby.kfopt')||'{}');if(o.mode)KF.mode=o.mode;if(o.speed)KF.speed=o.speed;KF.loop=!!o.loop}catch(e){}
+const saveKF=()=>{try{localStorage.setItem('gimby.kf',JSON.stringify(KF.list));localStorage.setItem('gimby.kfopt',JSON.stringify({mode:KF.mode,speed:KF.speed,loop:KF.loop}))}catch(e){toast('Storage full: clear some moves')}};
+function recSample(c,now){ // called by the sender loop with what is actually sent to the gimbal
+ if(!KF.list.length||KF.playing||TR.on)return;
+ if(!REC.t0)REC.t0=now;if(REC.samples.length<3600)REC.samples.push([Math.round(now-REC.t0),+c.yaw.toFixed(2),+c.pitch.toFixed(2),+c.roll.toFixed(2)])}
+const recDur=()=>{const s=trimRec(REC.samples);return s.length?s[s.length-1][0]/1000:0};
+function trimRec(sm){let a=0,b=sm.length-1;const mv=x=>x[1]||x[2]||x[3];while(a<=b&&!mv(sm[a]))a++;while(b>=a&&!mv(sm[b]))b--;if(a>b)return[];
+ const t0=sm[a][0],out=sm.slice(a,b+1).map(x=>[x[0]-t0,x[1],x[2],x[3]]);out.push([out[out.length-1][0]+50,0,0,0]);return out}
+function addKF(){if(KF.playing){toast('Stop playback first');return}const p=G.pose;
+ const k={yaw:+p.yaw.toFixed(2),pitch:+p.pitch.toFixed(2),roll:+p.roll.toFixed(2),dur:0};
+ if(KF.list.length){const r=trimRec(REC.samples);if(r.length>1){k.rec=r;k.dur=+(r[r.length-1][0]/1000).toFixed(2)}else k.dur=3}
+ KF.list.push(k);REC.t0=0;REC.samples=[];saveKF();renderKF();
+ toast(KF.list.length===1?'Start point set. Now move the gimbal the way you want.':k.rec?`Point ${KF.list.length} set. Movement remembered (${k.dur.toFixed(1)} s).`:`Point ${KF.list.length} set`)}
+const segDur=k=>(k.rec&&KF.mode==='rec'?k.dur:Math.max(.2,k.dur||3))/KF.speed;
+function buildPath(){let t=0;const pts=KF.list.map((k,i)=>{if(i)t+=Math.max(.2,k.dur||3)/KF.speed;return{t,v:[k.yaw,k.pitch,k.roll]}});return makePath(pts,'flow')}
+function runPath(path,done){KF.path=path;KF.t0=performance.now();clearInterval(KF.timer);
  KF.timer=setInterval(()=>{const t=(performance.now()-KF.t0)/1000,s=path.at(t),P=G.pose,Kp=2.5,r=[0,1,2].map(i=>s.v[i]+Kp*(s.p[i]-[P.yaw,P.pitch,P.roll][i]));
-  G.manualUntil=0;setRate(r[0],r[1],r[2]);KF.prog=t/path.dur;drawTL();
-  if(t>=path.dur+.35){clearInterval(KF.timer);stopGimbal();done&&done()}},40)}
-function goTo(k,sec){const P=G.pose,d=Math.max(Math.abs(k.yaw-P.yaw),Math.abs(k.pitch-P.pitch),Math.abs(k.roll-P.roll));
- const T=sec||Math.max(1.2,d/35);KF.playing=true;runPath(makePath([{t:0,v:[P.yaw,P.pitch,P.roll]},{t:T,v:[k.yaw,k.pitch,k.roll]}],'ease'),()=>{KF.playing=false;paint()})}
-function playKF(){if(KF.list.length<2){toast('Add at least 2 keyframes');return}stopTrack();const first=KF.list[0];
- const go=()=>{runPath(buildPath(),()=>{if(KF.loop&&KF.playing)go();else{KF.playing=false;paint();renderKF()}})};
- KF.playing=true;paint();const P=G.pose;
- if(Math.max(Math.abs(first.yaw-P.yaw),Math.abs(first.pitch-P.pitch))>1){toast('Moving to start…');runPath(makePath([{t:0,v:[P.yaw,P.pitch,P.roll]},{t:Math.max(1.2,Math.hypot(first.yaw-P.yaw,first.pitch-P.pitch)/35),v:[first.yaw,first.pitch,first.roll]}],'ease'),go)}else go()}
-function stopKF(){KF.playing=false;clearInterval(KF.timer);stopGimbal();paint()}
-function drawTL(){const c=$('#tl');if(!c)return;const w=c.width=c.clientWidth*2,h=c.height=140,x=c.getContext('2d');x.clearRect(0,0,w,h);
- if(KF.list.length<2){x.fillStyle='#71717a';x.font='24px -apple-system,system-ui,sans-serif';x.fillText('Aim the gimbal, then tap Add keyframe',20,80);return}
- const path=buildPath(),N=120;x.lineWidth=3;
- [[0,'#ff8a3d'],[1,'#a1a1aa']].forEach(([a,col])=>{const vals=[];for(let i=0;i<=N;i++)vals.push(path.at(path.dur*i/N).p[a]);const mn=Math.min(...vals),mx=Math.max(...vals,mn+1);
-  x.strokeStyle=col;x.beginPath();vals.forEach((v,i)=>{const X=i/N*w,Y=h-12-(v-mn)/(mx-mn)*(h-24);i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke()});
- let t=0;x.fillStyle='#fff';KF.list.forEach((k,i)=>{if(i)t+=Math.max(.2,k.dur||1);x.beginPath();x.arc(t/path.dur*w,h/2,7,0,7);x.fill()});
- if(KF.playing&&KF.path===path||KF.playing){x.fillStyle='#fff';x.fillRect(clamp(KF.prog||0,0,1)*w-1,0,3,h)}}
+  G.manualUntil=0;G.rateBoost=2;setRate(r[0],r[1],r[2]);KF.segProg=t/path.dur;
+  if(t>=path.dur+.35){clearInterval(KF.timer);G.rateBoost=1;stopGimbal();done&&done()}},40)}
+function replayRec(sm,done){ // play recorded stick commands back with the same timing
+ const sp=KF.speed;KF.t0=performance.now();clearInterval(KF.timer);let j=0;const end=sm[sm.length-1][0];
+ KF.timer=setInterval(()=>{const t=(performance.now()-KF.t0)*sp;while(j<sm.length-1&&sm[j+1][0]<=t)j++;const x=sm[j];
+  G.manualUntil=0;G.rateBoost=sp;setRate(x[1]*sp,x[2]*sp,x[3]*sp);KF.segProg=t/end;
+  if(t>=end){clearInterval(KF.timer);G.rateBoost=1;stopGimbal();done&&done()}},20)}
+function moveTo(k,done){const P=G.pose,d=Math.max(Math.abs(k.yaw-P.yaw),Math.abs(k.pitch-P.pitch),Math.abs(k.roll-P.roll));
+ if(d<.8){done();return}runPath(makePath([{t:0,v:[P.yaw,P.pitch,P.roll]},{t:Math.max(1.2,d/35),v:[k.yaw,k.pitch,k.roll]}],'ease'),done)}
+function goTo(k){stopTrack();KF.playing=true;KF.phase='goto';paint();moveTo(k,()=>{KF.playing=false;KF.phase='';paint()})}
+function playKF(){if(KF.list.length<2){toast('Set at least 2 points first');return}stopTrack();REC.samples=[];REC.t0=0;
+ KF.playing=true;KF.phase='start';paint();toast('Moving to the start point');
+ const finish=()=>{KF.playing=false;KF.phase='';KF.prog=0;paint();renderKF()};
+ const seg=i=>{if(!KF.playing)return;KF.seg=i;
+  if(i>=KF.list.length){if(KF.loop){KF.phase='start';moveTo(KF.list[0],()=>seg(1))}else finish();return}
+  KF.phase='play';const k=KF.list[i];
+  if(KF.mode==='rec'&&k.rec&&k.rec.length>1)replayRec(k.rec,()=>seg(i+1));
+  else{const P=G.pose;runPath(makePath([{t:0,v:[P.yaw,P.pitch,P.roll]},{t:segDur(k),v:[k.yaw,k.pitch,k.roll]}],'ease'),()=>seg(i+1))}};
+ const smooth=()=>{if(!KF.playing)return;KF.phase='play';KF.seg=0;runPath(buildPath(),()=>{if(KF.loop&&KF.playing){KF.phase='start';moveTo(KF.list[0],smooth)}else finish()})};
+ moveTo(KF.list[0],()=>KF.mode==='rec'?seg(1):smooth())}
+function stopKF(){KF.playing=false;KF.phase='';clearInterval(KF.timer);G.rateBoost=1;stopGimbal();paint()}
+function programTrack(){ // pan/tilt over time for the timeline drawing
+ const L=KF.list,pts=[[0,L[0].yaw,L[0].pitch]];let t=0,y=L[0].yaw,p=L[0].pitch;
+ for(let i=1;i<L.length;i++){const k=L[i];
+  if(KF.mode==='rec'&&k.rec&&k.rec.length>1){let last=0;for(const x of k.rec){const dt=(x[0]-last)/1000;y+=x[1]*dt*cfg.cal;p+=x[2]*dt*cfg.cal;t+=dt/KF.speed;last=x[0];pts.push([t,y,p])}y=k.yaw;p=k.pitch}
+  else{const d=segDur(k),y0=y,p0=p;for(let s=1;s<=12;s++){const e=s/12,f=e*e*(3-2*e);pts.push([t+d*e,y0+(k.yaw-y0)*f,p0+(k.pitch-p0)*f])}t+=d;y=k.yaw;p=k.pitch}
+  pts.marks=pts.marks||[0];pts.marks.push(t)}
+ return pts}
+function drawTL(){const c=$('#tl');if(!c)return;const w=c.width=Math.max(10,c.clientWidth*2),h=c.height=140,x=c.getContext('2d');x.clearRect(0,0,w,h);
+ if(KF.list.length<2){x.fillStyle='#71717a';x.font='24px -apple-system,system-ui,sans-serif';x.fillText(KF.list.length?'Now move the gimbal, then set the next point':'Aim the gimbal, then tap Set point',20,80);return}
+ const pts=programTrack(),T=pts[pts.length-1][0]||1;KF.total=T;
+ [[1,'#ff8a3d'],[2,'#a1a1aa']].forEach(([a,col])=>{const vals=pts.map(q=>q[a]),mn=Math.min(...vals),mx=Math.max(...vals,mn+1);
+  x.strokeStyle=col;x.lineWidth=3;x.beginPath();pts.forEach((q,i)=>{const X=q[0]/T*w,Y=h-14-(q[a]-mn)/(mx-mn)*(h-28);i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke()});
+ x.fillStyle='#fff';(pts.marks||[]).forEach(m=>{x.beginPath();x.arc(clamp(m/T*w,7,w-7),h/2,7,0,7);x.fill()});
+ if(KF.playing&&KF.phase==='play'){const m=pts.marks||[0];let at;if(KF.mode==='rec'){const a=m[(KF.seg||1)-1]||0,b=m[KF.seg||1]||T;at=a+(b-a)*clamp(KF.segProg||0,0,1)}else at=T*clamp(KF.segProg||0,0,1);
+  x.fillStyle='#fff';x.fillRect(at/T*w-1.5,0,3,h)}}
 function renderKF(){const l=$('#kfl');if(!l)return;l.innerHTML='';
  KF.list.forEach((k,i)=>{const d=document.createElement('div');d.className='kf';
-  d.innerHTML=`<b>${i+1}</b><small>Pan ${k.yaw.toFixed(0)}°  Tilt ${k.pitch.toFixed(0)}°</small>${i?`<input type="number" min=".2" step=".5" value="${k.dur}" aria-label="Seconds from previous keyframe">`:'<small style="text-align:center">Start</small>'}<span><button class="icon" data-g aria-label="Go to keyframe">${IC('go')}</button><button class="icon ghost" data-d aria-label="Delete keyframe">${IC('x')}</button></span>`;
-  const inp=d.querySelector('input');if(inp)inp.onchange=()=>{k.dur=+inp.value||1;saveKF();drawTL()};
-  d.querySelector('[data-g]').onclick=()=>goTo(k);d.querySelector('[data-d]').onclick=()=>{KF.list.splice(i,1);if(KF.list.length)KF.list[0].dur=0;saveKF();renderKF()};l.appendChild(d)});drawTL();
- const tot=KF.list.slice(1).reduce((s,k)=>s+(k.dur||1),0);const e=$('#kfTot');if(e)e.textContent=KF.list.length?`${KF.list.length} keyframes · ${tot.toFixed(1)} s total · durations in seconds`:'No keyframes yet'}
+  const info=i===0?'Start point':k.rec&&KF.mode==='rec'?`Your movement · ${(k.dur/KF.speed).toFixed(1)} s`:`Glide · ${segDur(k).toFixed(1)} s`;
+  d.innerHTML=`<b>${i+1}</b><div style="min-width:0"><div style="font-size:13px">${info}</div><small>Pan ${k.yaw.toFixed(0)}°  Tilt ${k.pitch.toFixed(0)}°</small></div>${i&&!(k.rec&&KF.mode==='rec')?`<input type="number" min=".2" step=".5" value="${k.dur}" aria-label="Glide seconds">`:'<span></span>'}<span><button class="icon" data-g aria-label="Go to this point">${IC('go')}</button><button class="icon ghost" data-d aria-label="Delete point">${IC('x')}</button></span>`;
+  const inp=d.querySelector('input');if(inp)inp.onchange=()=>{k.dur=Math.max(.2,+inp.value||3);saveKF();renderKF()};
+  d.querySelector('[data-g]').onclick=()=>goTo(k);d.querySelector('[data-d]').onclick=()=>{KF.list.splice(i,1);if(KF.list[i]&&i>0){delete KF.list[i].rec;KF.list[i].dur=KF.list[i].dur||3}if(KF.list.length){delete KF.list[0].rec;KF.list[0].dur=0}saveKF();renderKF()};l.appendChild(d)});drawTL();
+ const e=$('#kfTot');if(e)e.textContent=KF.list.length>1?`${KF.list.length} points · ${(KF.total||0).toFixed(1)} s total`:''}
+setInterval(()=>{const r=$('#recSt');if(!r)return;const on=KF.list.length&&!KF.playing&&!TR.on,d=recDur();
+ r.className='status'+(KF.playing?' ok':on&&d>0?' bad':'');r.querySelector('span').textContent=KF.playing?(KF.phase==='start'?'Moving to the start point':'Playing your move'):!KF.list.length?'Step 1: aim at your start, then tap Set point':on?(d>0?`Recording your movement · ${d.toFixed(1)} s. Tap Set point to finish this part.`:`Point ${KF.list.length} set. Move the gimbal with the stick, then tap Set point.`):'Ready';
+ if(KF.playing)drawTL()},200);
 
 /* ---------- Joystick + manual control ---------- */
 function bindJoy(){const j=$('#joy'),k=$('#knob');let act=false,v={x:0,y:0},iv=null;
@@ -438,18 +517,20 @@ $('#t2').innerHTML=`<div class="card"><h3>Subject tracking</h3><p class="sub">Ta
 <div class="fld"><label>Dead zone <b><span id="v4"></span>%</b></label><input type="range" id="dz" min="0" max="12"></div>
 <div class="fld"><label>Lead (raise if it lags) <b><span id="v5"></span> ms</b></label><input type="range" id="ld" min="0" max="400"></div>
 <label class="sw" style="margin-top:12px"><span>AI person detection<br><small style="color:var(--dim)">Loads once, needs internet</small></span><input type="checkbox" id="ai"></label><div id="aiSt" class="sub"></div></div>`;
-$('#t3').innerHTML=`<div class="card"><h3>Keyframe moves</h3><p class="sub">Aim the gimbal, add a keyframe, repeat. Play runs a smooth move through them.</p>
-<div class="row"><button class="pri lg" id="bKF">${IC('plus')}Add keyframe</button></div>
+$('#t3').innerHTML=`<div class="card"><h3>Moves</h3><p class="sub">Steer to a start point and tap Set point. Move the gimbal exactly how you want with the stick, then tap Set point again. GIMBY remembers that movement and Play repeats it. Add more points to chain moves.</p>
+<div class="status" id="recSt"><i></i><span></span></div>
+<div class="row"><button class="pri lg" id="bKF">${IC('plus')}Set point</button></div>
 <canvas id="tl"></canvas><div id="kfTot" class="sub" style="margin-top:8px"></div><div id="kfl"></div>
 <div class="row"><button id="bPlay" class="lg">${IC('play')}Play</button><button id="bStopKF" class="lg">${IC('stop')}Stop</button></div></div>
 <div class="sec">Playback</div><div class="card" style="padding-top:2px">
-<div class="fld"><label>Motion</label><select id="kmode"><option value="flow">Smooth through every key</option><option value="ease">Ease in and out at each key</option></select></div>
+<div class="fld"><label>Between points</label><select id="kmode"><option value="rec">Repeat my exact movement</option><option value="smooth">Smooth glide through the points</option></select></div>
+<div class="fld"><label>Speed</label><select id="kspeed"><option value="0.5">0.5x, slower</option><option value="0.75">0.75x</option><option value="1">1x, as recorded</option><option value="1.5">1.5x</option><option value="2">2x, faster</option></select></div>
 <label class="sw" style="margin-top:8px"><span>Loop</span><input type="checkbox" id="kloop"></label>
-<div class="row"><button id="bKClr" class="ghost">${IC('trash')}Clear all keyframes</button></div></div>`;
-$('#t4').innerHTML=`<div class="card"><h3>ZV-E1 remote</h3><p class="sub">Over Bluetooth. On the camera: Network, Bluetooth Rmt Ctrl, On.</p>
+<div class="row"><button id="bKClr" class="ghost">${IC('trash')}Clear all points</button></div></div>`;
+$('#t4').innerHTML=`<div class="card"><h3>ZV-E1 remote</h3><p class="sub">Record, photo and focus over Bluetooth.</p>
 <div class="row"><button class="pri lg" id="bRec">${IC('rec')}Record</button></div>
 <div class="row"><button id="bPhoto">${IC('shutter')}Photo</button><button id="bAF">${IC('focus')}AF-ON</button></div>
-<div class="row"><button id="bCamC" class="ghost">${IC('bt')}Pair camera</button></div></div>
+<div class="row"><button id="bCamC">${IC('bt')}Pair camera</button></div></div>
 <div class="sec">Live view</div><div class="card"><h3>Phone camera</h3><p class="sub">Clip your phone to the ZV-E1 shoe mount so it moves with the camera. Use the back camera facing the same way as the lens, or the front camera with the screen facing you to watch the tracking box.</p>
 <div class="fld"><label>Camera</label><select id="camSel"></select></div>
 <div class="fld"><label>Quality</label><select id="resSel"><option value="720">720p, fastest tracking</option><option value="1080">1080p</option></select></div>
@@ -457,21 +538,23 @@ $('#t4').innerHTML=`<div class="card"><h3>ZV-E1 remote</h3><p class="sub">Over B
 <div class="card" id="scrCard"><h3>Computer window</h3><p class="sub">On a computer, open Sony's PC remote viewer over Wi-Fi and share just that window.</p><div class="row"><button id="bScr">${IC('window')}Capture a window</button></div></div>`;
 $('#t5').innerHTML=`<div class="card"><h3>Setup</h3><p class="sub">Pair your gear and run the one-time checks.</p>
 <div class="row"><button class="pri lg" id="bGuide">${IC('link')}Connection guide</button></div>
+<div class="status" id="linkSt"><i></i><span>Gimbal not connected</span></div>
+<div class="row"><button id="bFix">${IC('spark')}Gimbal not moving? Find what works</button></div>
 <div class="row"><button id="bAxis">${IC('axes')}Check directions</button><button id="bCal">${IC('gauge')}Check speed</button></div>
 <label class="sw" style="margin-top:10px"><span>Show all Bluetooth devices when pairing</span><input type="checkbox" id="allBt"></label></div>
 <div class="sec">Advanced</div><div class="card" style="padding-top:2px">
 <div class="fld"><label>Wire units per °/s</label><input type="number" id="pScale" inputmode="decimal"></div>
 <div class="row" style="margin-top:14px"><div><div class="lab">Control byte</div><input type="number" id="pCtrl"></div><div><div class="lab">Command type</div><input type="number" id="pType"></div></div>
 <div class="fld"><label>Raw frame (cmdset cmdid payload, hex)</label><div class="row" style="margin:0"><input id="pRaw" placeholder="04 0c 00 00 00 00 00 00 00" style="flex:3"><button id="pSend">Send</button></div></div>
-<div id="log"></div><div class="row"><button id="bReset" class="ghost">Reset all settings</button></div></div>`;
+<label class="sw" style="margin-top:10px"><span>Log everything the gimbal sends</span><input type="checkbox" id="logRx"></label><div id="log"></div><div class="row"><button id="bReset" class="ghost">Reset all settings</button></div></div>`;
 $$('nav button').forEach(b=>b.onclick=()=>{$$('nav button').forEach(x=>x.classList.remove('act'));$$('.tab').forEach(x=>x.classList.remove('act'));b.classList.add('act');$('#'+b.dataset.t).classList.add('act');if(b.dataset.t==='t3')renderKF()});
 function bindSlider(id,key,f=1,lab,fmt=v=>v){const e=$('#'+id),l=$('#'+lab);const sh=()=>{if(l)l.textContent=fmt(cfg[key]*f)};e.value=cfg[key]*f;sh();e.oninput=()=>{cfg[key]=e.value/f;saveCfg();sh()}}
 bindSlider('ms','maxSpeed',1,'msv');bindSlider('kp','kp',10,'v1',v=>v.toFixed(0));bindSlider('kd','kd',100,'v2',v=>v.toFixed(0));bindSlider('tm','trackMax',1,'v3');
 cfg.trackMax=cfg.trackMax||60;$('#tm').value=cfg.trackMax;$('#v3').textContent=cfg.trackMax;bindSlider('dz','dead',100,'v4');bindSlider('ld','lead',1,'v5');bindSlider('hf','hFov',1,'v6');
 $('#tp').value=cfg.tx+','+cfg.ty;$('#tp').onchange=e=>{[cfg.tx,cfg.ty]=e.target.value.split(',').map(Number);saveCfg()};
 $('#ai').checked=cfg.ai;$('#ai').onchange=e=>{cfg.ai=e.target.checked;saveCfg();if(cfg.ai)loadAI();paint()};
-$('#kmode').value=KF.mode;$('#kmode').onchange=e=>{KF.mode=e.target.value;drawTL()};$('#kloop').onchange=e=>KF.loop=e.target.checked;
-$('#bKF').onclick=addKF;$('#bPlay').onclick=playKF;$('#bStopKF').onclick=stopKF;$('#bKClr').onclick=()=>{KF.list=[];saveKF();renderKF()};
+$('#kmode').value=KF.mode;$('#kmode').onchange=e=>{KF.mode=e.target.value;saveKF();renderKF()};$('#kspeed').value=String(KF.speed);$('#kspeed').onchange=e=>{KF.speed=+e.target.value;saveKF();renderKF()};$('#kloop').checked=KF.loop;$('#kloop').onchange=e=>{KF.loop=e.target.checked;saveKF()};
+$('#bKF').onclick=addKF;$('#bPlay').onclick=playKF;$('#bStopKF').onclick=stopKF;$('#bKClr').onclick=()=>{KF.list=[];REC.samples=[];REC.t0=0;saveKF();renderKF()};
 $('#bHome').onclick=()=>{stopTrack();goTo({yaw:0,pitch:0,roll:0})};$('#bZero').onclick=()=>{G.pose={yaw:0,pitch:0,roll:0};toast('Start position set')};
 $('#bTrackC').onclick=()=>selectAtPoint(.5,.5);$('#bTrackMe').onclick=$('#trackMe').onclick=trackMe;
 $('#fovP').value=[...$('#fovP').options].some(o=>o.value==String(cfg.hFov))?String(cfg.hFov):'';$('#fovP').onchange=e=>{if(!e.target.value)return;cfg.hFov=+e.target.value;saveCfg();$('#hf').value=cfg.hFov;$('#v6').textContent=cfg.hFov};
@@ -480,6 +563,7 @@ $('#bRec').onclick=()=>camRecToggle();$('#bPhoto').onclick=()=>camPhoto();$('#bA
 $('#pScale').value=cfg.scale;$('#pCtrl').value=cfg.ctrl;$('#pType').value=cfg.cmdType;
 $('#pScale').onchange=e=>{cfg.scale=+e.target.value||10;saveCfg()};$('#pCtrl').onchange=e=>{cfg.ctrl=+e.target.value;saveCfg()};$('#pType').onchange=e=>{cfg.cmdType=+e.target.value;saveCfg()};
 $('#pSend').onclick=async()=>{try{const b=$('#pRaw').value.trim().split(/\s+/).map(x=>parseInt(x,16));const f=buildFrame(b[0],b[1],new Uint8Array(b.slice(2)));log('TX '+hex(f));await G.tr.write(f)}catch(e){log('raw: '+e.message)}};
+$('#logRx').onchange=e=>{G.logRx=e.target.checked};
 $('#bReset').onclick=()=>{localStorage.removeItem('gimby.cfg');location.reload()};
 bindJoy();renderKF();
 
@@ -489,6 +573,7 @@ function paint(){const set=(id,ok,txt)=>{const e=$(id);e.classList.toggle('ok',!
  set('#cT',TR.on&&TR.state==='tracking',TR.on?(TR.state==='lost'?'Searching':'Tracking'):'Tracking');
  $('#rec').style.display=CAM.rec?'flex':'none';$('#trackMe').style.display=V.ok&&!TR.on?'flex':'none';
  const br=$('#bRec');br.classList.toggle('on',CAM.rec);br.lastChild.textContent=CAM.rec?'Stop recording':'Record';$('#bPlay').classList.toggle('on',KF.playing);
+ const ls=$('#linkSt');if(ls){const live=G.connected&&performance.now()-G.lastRx<4000;ls.className='status'+(live?' ok':G.connected?' bad':'');ls.querySelector('span').textContent=!G.connected?'Gimbal not connected':G.demo?'Demo gimbal':live?'Gimbal link live'+(G.model?' · '+G.model:''):'Gimbal connected, waiting for data'}
  const a=$('#aiSt');if(a)a.textContent={off:'',loading:'Loading detection model',ready:'Person detection ready',failed:'Detection unavailable. Color tracking still works.'}[TR.aiState]||'';
  const t=$('#trSt');if(t){t.className='status'+(TR.on?(TR.state==='lost'?' bad':' ok'):'');t.querySelector('span').textContent=TR.on?(TR.state==='lost'?'Subject lost, searching':'Tracking, confidence '+Math.round(clamp(TR.score||1,0,1)*100)+'%'):'Idle. Start live view, then pick a subject.'}}
 ['#cG','#cC','#cV'].forEach(id=>$(id).onclick=openGuide);
@@ -525,18 +610,18 @@ function openGuide(){
  const step=(n,t,d,id,btn)=>`<div class="step"><span class="n">${n}</span><div style="flex:1"><b>${t}</b><p class="sub">${d}</p><div class="row"><button class="pri" id="${id}">${btn}</button><span class="st" id="${id}s"></span></div></div></div>`;
  showM(`<h2>Connect GIMBY</h2><p class="sub" style="margin-bottom:12px">Close the DJI Ronin app first. The gimbal talks to one app at a time.</p>`+
  step(1,'RS3 gimbal','Power on, wake it from sleep and make sure Bluetooth is on.','gG',IC('bt')+'Pair RS3')+
- step(2,'ZV-E1 camera','On the camera: Network, Bluetooth Rmt Ctrl, On. This enables record, photo and AF.','gC',IC('bt')+'Pair ZV-E1')+
+ step(2,'ZV-E1 camera','First time: on the camera open MENU, Network, Bluetooth, Pairing, then tap Pair and press OK on the camera. After that, Bluetooth Rmt Ctrl On is enough.','gC',IC('bt')+'Pair ZV-E1')+
  step(3,'Phone camera','Clip the phone to the ZV-E1 shoe mount facing your subject. No cable needed.','gV',IC('phone')+'Start camera')+
  `<div class="row"><button id="gD" class="ghost">${IC('spark')}Try demo mode instead</button></div>`);
  const run=(id,fn)=>$('#'+id).onclick=async()=>{const s=$('#'+id+'s');s.className='st';s.textContent='Connecting';try{const r=await fn();s.className='st ok';s.innerHTML=IC('check')+(r||'Connected')}catch(e){if(e.name==='NotFoundError'){s.textContent='Cancelled'}else{s.className='st bad';s.innerHTML=IC('alert')+e.message}log(e.message)}};
  run('gG',async()=>{const n=await connectGimbal($('#allBt').checked);if(!cfg.mapDone)setTimeout(openAxis,700);return n});
- run('gC',async()=>{await connectCamera($('#allBt').checked);return CAM.dev.name});
+ run('gC',async()=>{try{await connectCamera($('#allBt').checked)}catch(e){if(e.name==='NotFoundError'){setTimeout(camHelp,200)}else e.message=camErr(e);throw e}return CAM.dev.name});
  run('gV',()=>startCam());
  $('#gD').onclick=async()=>{demoGimbal();await demoVideo();closeM()}}
 $('#bVid').onclick=async()=>{try{V.res=$('#resSel').value;await startCam($('#camSel').value)}catch(e){toast(e.message);log(e.message)}};
 $('#camSel').onchange=()=>{if(V.ok&&!V.screen)$('#bVid').click()};
 $('#bScr').onclick=async()=>{try{await startScreen()}catch(e){if(e.name!=='NotAllowedError')toast(e.message);log(e.message)}};
-$('#bCamC').onclick=async()=>{try{await connectCamera($('#allBt').checked)}catch(e){if(e.name!=='NotFoundError')toast(e.message)}};
+$('#bCamC').onclick=camHelp;
 $('#bGuide').onclick=$('#bStart').onclick=openGuide;$('#bSetup').onclick=openGuide;
 $('#bDemo').onclick=async()=>{demoGimbal();await demoVideo()};
 function openAxis(){const M=cfg.map.map(m=>m.a+(m.s>0?'+':'-'));
@@ -544,11 +629,21 @@ function openAxis(){const M=cfg.map.map(m=>m.a+(m.s>0?'+':'-'));
  showM(`<h2>Check directions</h2><p class="sub" style="margin-bottom:12px">Keep the gimbal clear. Tap Test on each row for a short, gentle nudge, then choose what moved. You only need to do this once.</p>`+
  [0,1,2].map(i=>`<div class="step"><span class="n">${i+1}</span><div class="row" style="margin:0;flex:1"><button data-ax="${i}" style="flex:0 0 auto">Test</button><select data-s="${i}"><option value="">What moved?</option>${opts.map((o,k)=>`<option value="${k}">${o[2]}</option>`).join('')}<option value="x">Nothing moved</option></select></div></div>`).join('')+
  `<div class="row"><button class="pri lg" id="axSave">Save directions</button></div><p id="axMsg" class="sub" style="margin-top:8px"></p>`);
- $$('[data-ax]').forEach(b=>b.onclick=()=>{if(!G.connected){$('#axMsg').textContent='Connect the gimbal first.';return}const i=+b.dataset.ax,r=[0,0,0];r[i]=25;G.raw=r;G.rawUntil=performance.now()+700;setTimeout(()=>{G.raw=[0,0,0];G.rawUntil=performance.now()+300},700)});
- $('#axSave').onclick=()=>{const sel=$$('[data-s]').map(s=>s.value);if(sel.some(v=>v===''||v==='x')){$('#axMsg').textContent='Answer all three (if nothing moved, the control byte or units may need changing in Advanced).';return}
+ $$('[data-ax]').forEach(b=>b.onclick=()=>{if(!G.connected){$('#axMsg').textContent='Connect the gimbal first.';return}nudge(+b.dataset.ax,30,700)});
+ $('#axSave').onclick=()=>{const sel=$$('[data-s]').map(s=>s.value);if(sel.some(v=>v===''||v==='x')){$('#axMsg').innerHTML='Answer all three. If nothing moved, use <b>Find what works</b> in Setup first.';return}
   const m=sel.map(v=>({a:opts[v][0],s:opts[v][1]}));if(new Set(m.map(x=>x.a)).size<3){$('#axMsg').textContent='Each test should move a different axis.';return}
   cfg.map=m;cfg.mapDone=true;saveCfg();closeM();toast('Directions saved')}}
 $('#bAxis').onclick=openAxis;
+function openFix(){
+ const keys=Object.keys(PROTOS);
+ showM(`<h2>Find what works</h2><p class="sub" style="margin-bottom:6px">Close the DJI Ronin app, unlock the gimbal and keep it clear. Tap Test on each line. The gimbal should twitch a little on each axis. Tap Use this on the first one that moves.</p>
+ <div class="status" id="fxLink"><i></i><span></span></div>`+
+ keys.map((k,i)=>`<div class="step"><span class="n">${i+1}</span><div style="flex:1"><b>${PROTOS[k].label}</b><div class="row"><button data-fx="${k}">${IC('play')}Test</button><button data-use="${k}" class="${(cfg.protoKey||'speed')===k?'on':''}">${IC('check')}Use this</button></div></div></div>`).join('')+
+ `<p class="sub" style="margin-top:12px">Still nothing? Check that the gimbal isn't asleep or locked, Bluetooth on the gimbal screen shows connected, and no other phone has the Ronin app open. Then open Setup, Advanced, turn on the log and send me what it shows.</p>`);
+ const upd=()=>{const e=$('#fxLink');if(!e)return clearInterval(iv);const ok=G.connected&&performance.now()-G.lastRx<4000;e.className='status'+(ok?' ok':G.connected?' bad':'');e.querySelector('span').textContent=!G.connected?'Gimbal not connected. Pair it first.':ok?'Link is live: the gimbal is sending data'+(G.model?' ('+G.model+')':''):'Connected, but no data from the gimbal yet'};let iv=0;upd();iv=setInterval(upd,500);
+ $$('[data-fx]').forEach(b=>b.onclick=()=>{if(!G.connected){toast('Pair the gimbal first');return}useProto(b.dataset.fx);[0,1,2].forEach(i=>setTimeout(()=>nudge(i,30,600),i*1100))});
+ $$('[data-use]').forEach(b=>b.onclick=()=>{useProto(b.dataset.use);cfg.mapDone=false;saveCfg();closeM();toast('Saved. Now check the directions.');setTimeout(openAxis,500)})}
+$('#bFix').onclick=openFix;
 $('#bCal').onclick=()=>{if(!G.connected){toast('Connect the gimbal first');return}
  showM(`<h2>Check speed</h2><p class="sub">The gimbal pans at 20°/s for 3 seconds, which should be 60°. Note where it starts, run the test, then enter the angle it actually turned. This keeps keyframe moves accurate.</p><div class="row"><button class="pri" id="cRun">${IC('play')}Run test</button></div><div class="row"><input id="cDeg" type="number" inputmode="decimal" placeholder="Degrees turned" style="flex:2"><button id="cSave">Save</button></div>`);
  $('#cRun').onclick=()=>{G.pose.yaw=0;let n=0;const iv=setInterval(()=>{setRate(20,0);if(++n>=60){clearInterval(iv);stopGimbal()}},50)};
